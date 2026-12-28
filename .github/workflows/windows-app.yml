@@ -48,11 +48,16 @@ jobs:
         run: npx electron-builder --win nsis --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Release-Beschreibung mit Neuerungen setzen
+      - name: Release-Beschreibung setzen und Update-Release veröffentlichen
         shell: bash
         run: |
           TAG="v${APP_VERSION}"
           NOTES_FILE="release-notes/${APP_VERSION}.md"
-          if [ -f "$NOTES_FILE" ]; then gh release edit "$TAG" --notes-file "$NOTES_FILE"; fi
+          if [ -f "$NOTES_FILE" ]; then
+            gh release edit "$TAG" --notes-file "$NOTES_FILE"
+          fi
+          # electron-builder uploads assets to a draft release.
+          # Publish it so electron-updater can discover latest.yml.
+          gh release edit "$TAG" --draft=false
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
