@@ -231,7 +231,7 @@ async function showUpdatePopup(info:any){
   if(!dialog.open)dialog.showModal();
 }
 
-function load(file:File){
+async function load(file:File){
   try{const text=await file.text();const parsed=parseFile(text,file.name);snapshot();channels=parsed;fileName=file.name;selected.clear();filter="Alle";query="";render();}
   catch(e){alert(e instanceof Error?e.message:"Datei konnte nicht gelesen werden.");}
 }
