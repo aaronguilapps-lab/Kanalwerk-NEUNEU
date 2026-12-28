@@ -36,7 +36,7 @@ function globalFieldInput(section:string,key:string,value:any):string{
   const flagKeys=["Lock","Skip","Hide","CA"];
   const isFlag=flagKeys.includes(key);
   const complex=value!==null&&typeof value==="object",type=isFlag||typeof value==="boolean"?"checkbox":typeof value==="number"?"number":"text",shown=complex?JSON.stringify(value,null,2):String(value??"");
-  const checked=value===true||value===1||value==="1"||String(value).toLowerCase()==="true"||String(value).toLowerCase()==="yes";
+  const checked=value==="1"||String(value).toLowerCase()==="true"||String(value).toLowerCase()==="yes";
   return `<label class="editfield ${type==="checkbox"?"editcheck":""}">${escapeHtml(labels[key]||key.replace(/([a-z])([A-Z])/g,"$1 $2"))}<input data-record="${section}" data-key="${escapeHtml(key)}" data-kind="${complex?"json":type}" type="${type==="checkbox"?"checkbox":type==="number"?"number":"text"}" ${type==="checkbox"?(checked?"checked":""):`value="${escapeHtml(shown)}"`} ${complex?'class="jsonfield"':""} /></label>`;
 }
 const visible = () => channels.filter(c => (filter === "Alle" || c.type === filter) && [c.name,c.provider,c.group,c.frequency].join(" ").toLowerCase().includes(query.toLowerCase()));
