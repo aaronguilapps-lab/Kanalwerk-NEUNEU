@@ -254,7 +254,8 @@ function action(a:string){
   if(a==="delete"){if(!selected.size)return;snapshot();channels=channels.filter(c=>!selected.has(c.id));selected.clear();channels.forEach((c,i)=>c.number=i+1);render();return;}
   if(a==="undo"){const old=undoStack.pop();if(old){channels=old;selected.clear();render();}return;}
   if(a==="paste"){alert("Bitte importiere eine .chl-Datei über „Datei auswählen“.");return;}
-  if(a==="export"){exportFile();return;}\n  if(a==="updates"){void updateApp();return;}
+  if(a==="export"){exportFile();return;}
+  if(a==="updates"){void updateApp();return;}
   if(a==="sort"){app.querySelector<HTMLSelectElement>("#sort")?.focus();return;}
   if(a==="help")alert("Kanalwerk verarbeitet derzeit CHL-Dateien (.chl) lokal im Browser."); 
 }
