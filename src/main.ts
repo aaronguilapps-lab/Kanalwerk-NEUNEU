@@ -194,6 +194,8 @@ function saveEdit(){
   } catch { alert("Mindestens ein Datenbereich enthält kein gültiges JSON. Bitte Syntax prüfen."); return; }
   snapshot();c.name=String(data.get("name"));c.number=Number(data.get("number"))||c.number;c.type=data.get("type") as "TV"|"Radio";c.provider=String(data.get("provider")||"");c.group=String(data.get("group")||"");c.frequency=String(data.get("frequency")||"");
   if(c.extras.chlRaw){raw.Name=c.name;raw.Provider=c.provider;raw.TVType=c.type;raw.Index=c.number-1;c.extras.chlRaw=JSON.stringify(raw);
+    if("Freq" in tp)tp.Freq=c.frequency;
+    if("Name" in sat)sat.Name=c.group;
     const tpIndex=c.extras.tpIndex, satIndex=c.extras.satIndex;
     channels.forEach(other=>{if(other.extras.tpIndex===tpIndex&&tpIndex!==undefined)other.extras.tpRaw=JSON.stringify(tp);if(other.extras.satIndex===satIndex&&satIndex!==undefined)other.extras.satRaw=JSON.stringify(sat);});
     c.extras.tpRaw=JSON.stringify(tp);c.extras.satRaw=JSON.stringify(sat);
