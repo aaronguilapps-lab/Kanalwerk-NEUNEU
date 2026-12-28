@@ -44,18 +44,8 @@ function parseFile(text: string, name: string): Channel[] {
   const format = detect(text, name);
   if (format === "CHL") {
     const decoder = new TextDecoder();
-    const records: Record<string, any>[] = [];
-    let pos = 0;
-    while (pos < text.length) {
-      while (pos < text.length && /\s/.test(text[pos])) pos++;
-      if (pos >= text.length) break;
-      const parsed = JSON.parse(text.slice(pos));
-      records.push(parsed);
-      break;
-    }
     // CHL v1 besteht aus mehreren direkt aneinandergehängten JSON-Objekten.
     // JSON.parse auf dem Gesamttext funktioniert deshalb nicht; Objekte einzeln lesen.
-    records.length = 0;
     const jsonDecoder = (source: string) => {
       const out: Record<string, any>[] = [];
       let at = 0;
