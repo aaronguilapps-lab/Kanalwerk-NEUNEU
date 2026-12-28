@@ -13,17 +13,9 @@ let filter: "Alle" | "TV" | "Radio" = "Alle";
 let query = "";
 let fileName = "";
 let undoStack: Channel[][] = [];
-let receiverBrand = "GTMedia";
+let selectedFormat = "CHL";
+let lastUpdated = "Noch keine Datei geladen";
 let chlRecords: Record<string, any>[] = [];
-
-const receiverFormats: Record<string, string> = {
-  "GTMedia": ".chl (Mars-kompatible Modelle), .sdx (modell-/firmwareabhängig), .db (z. B. GTCombo)",
-  "Engel": ".abs (bei mehreren RS-Modellen als USER DB; modellabhängig)",
-  "Ferguson": ".abs (Receiver-Dump mit USERDB; modellabhängig)",
-  "Qviart": ".db (SQLite-Varianten) oder .sdx (z. B. UNIC/MINI/COMBO; Layout beachten)",
-  "Iris": ".xml oder .bin (je nach Modell und Tool; nicht einheitlich)",
-  "Viark": ".chl oder .sdx (firmware-/modellabhängig), bei einzelnen älteren Modellen .db"
-};
 
 const uid = () => crypto.randomUUID();
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
@@ -41,6 +33,7 @@ function detect(text: string, name: string) {
 }
 
 function parseFile(text: string, name: string): Channel[] {
+  if (!name.toLowerCase().endsWith(".chl")) throw new Error("Bitte wähle eine .chl-Datei. Andere Formate werden derzeit nicht angeboten.");
   const format = detect(text, name);
   if (format === "CHL") {
     // CHL v1 besteht aus mehreren direkt aneinandergehängten JSON-Objekten.
@@ -124,7 +117,7 @@ function parseFile(text: string, name: string): Channel[] {
     });
   }
   if (format === "Enigma2" && text.includes("/5/")) throw new Error("Enigma2 lamedb v5 wird noch nicht unterstützt. Bitte eine lamedb-Version 4 verwenden.");
-  throw new Error("Das Dateiformat konnte nicht erkannt werden. Unterstützt werden derzeit M3U/M3U8, CSV/TSV und VDR channels.conf. Weitere Receiver-Formate folgen.");
+  throw new Error("Das Dateiformat konnte nicht erkannt werden. Unterstützt wird derzeit ausschließlich CHL (.chl). Weitere Formate folgen.");
 }
 
 function render() {
@@ -134,18 +127,18 @@ function render() {
     <nav class="menubar"><button data-action="open">Datei</button><button data-action="undo">Bearbeiten</button><button data-action="view">Ansicht</button><button data-action="sort">Sortieren</button><button data-action="help">Hilfe</button></nav>
     <div class="toolbar"><button class="primary" data-action="open">Datei öffnen</button><button data-action="add" ${channels.length?"":"disabled"}>＋ Sender</button><button data-action="delete" ${selected.size?"":"disabled"}>Löschen</button><button data-action="undo" ${undoStack.length?"":"disabled"}>↶ Rückgängig</button><span class="toolspacer"></span><button data-action="export" ${channels.length?"":"disabled"}>Exportieren</button></div>
     <main class="layout">
-      <aside class="sidebar"><div class="sidehead">RECEIVER-MARKE</div><select id="receiverbrand" class="brandselect">${["GTMedia","Engel","Ferguson","Qviart","Iris","Viark"].map(x=>`<option value="${x}" ${receiverBrand===x?"selected":""}>${x}</option>`).join("")}</select><div class="brandformats"><b>Typische Dateiformate</b><p>${escapeHtml(receiverFormats[receiverBrand])}</p><small>Die genaue Datei hängt vom Receiver-Modell und der Firmware ab.</small><p class="formatstatus">Import in Kanalwerk: CHL v1, M3U/M3U8, CSV/TSV und VDR. Andere Receiver-Formate sind noch nicht freigeschaltet.</p></div><div class="sidehead">KANALLISTE</div><button class="sideitem ${filter==="Alle"?"active":""}" data-filter="Alle">▦ Alle Sender <b>${channels.length}</b></button><button class="sideitem ${filter==="TV"?"active":""}" data-filter="TV">▣ TV <b>${channels.filter(c=>c.type==="TV").length}</b></button><button class="sideitem ${filter==="Radio"?"active":""}" data-filter="Radio">♫ Radio <b>${channels.filter(c=>c.type==="Radio").length}</b></button><div class="sidefoot">${fileName?escapeHtml(fileName):"Keine Datei geladen"}<br><small>${channels.length} Sender erkannt</small></div></aside>
+      <aside class="sidebar"><div class="sidehead">DATEIFORMAT</div><div class="formatrow"><select id="fileformat" aria-label="Dateiformat"><option value="CHL" ${selectedFormat==="CHL"?"selected":""}>CHL (.chl)</option></select><div class="lastupdated"><span>Letzte Aktualisierung</span><b>${escapeHtml(lastUpdated)}</b></div></div><div class="sidehead">KANALLISTE</div><button class="sideitem ${filter==="Alle"?"active":""}" data-filter="Alle">▦ Alle Sender <b>${channels.length}</b></button><button class="sideitem ${filter==="TV"?"active":""}" data-filter="TV">▣ TV <b>${channels.filter(c=>c.type==="TV").length}</b></button><button class="sideitem ${filter==="Radio"?"active":""}" data-filter="Radio">♫ Radio <b>${channels.filter(c=>c.type==="Radio").length}</b></button><div class="sidefoot">${fileName?escapeHtml(fileName):"Keine Datei geladen"}<br><small>${channels.length} Sender erkannt</small></div></aside>
       <section class="workspace">
-        ${channels.length?"" : `<div class="empty"><div class="uploadicon">⇧</div><h1>Senderliste öffnen</h1><p>Lade eine Senderliste hoch oder ziehe eine Datei in dieses Fenster.</p><button class="primary" data-action="open">Datei auswählen</button><div class="formats">M3U · CSV · TSV · VDR</div><textarea id="paste" placeholder="Oder Senderlistentext hier einfügen …"></textarea><button data-action="paste">Text importieren</button></div>`}
+        ${channels.length?"" : `<div class="empty"><div class="uploadicon">⇧</div><h1>Senderliste öffnen</h1><p>Lade eine Senderliste hoch oder ziehe eine Datei in dieses Fenster.</p><button class="primary" data-action="open">Datei auswählen</button><div class="formats">CHL (.chl)</div><textarea id="paste" placeholder="Oder Senderlistentext hier einfügen …"></textarea><button data-action="paste">Text importieren</button></div>`}
         ${channels.length?`<div class="tabletop"><div><h1>Sender</h1><p>${rows.length} von ${channels.length} Einträgen</p></div><input id="search" placeholder="⌕  Sender suchen …" value="${escapeHtml(query)}"><select id="sort"><option value="">Sortieren …</option><option value="name">Name A–Z</option><option value="number">Sendernummer</option><option value="frequency">Frequenz</option></select></div>
         <div class="tablewrap"><table><thead><tr><th><input type="checkbox" id="selectall"></th><th>Nr.</th><th>Sendername</th><th>Typ</th><th>Anbieter</th><th>Gruppe</th><th>Frequenz</th><th></th></tr></thead><tbody>${rows.map(c=>`<tr data-id="${c.id}"><td><input type="checkbox" data-select="${c.id}" ${selected.has(c.id)?"checked":""}></td><td>${c.number}</td><td class="channelname"><span class="avatar">${escapeHtml(c.name.slice(0,1).toUpperCase())}</span><button class="linklike" data-edit="${c.id}">${escapeHtml(c.name)}</button></td><td><span class="typepill">${c.type}</span></td><td>${escapeHtml(c.provider)}</td><td>${escapeHtml(c.group)}</td><td>${escapeHtml(c.frequency)}</td><td><button class="iconbtn" data-edit="${c.id}">✎</button></td></tr>`).join("")}</tbody></table></div>`:""}
       </section>
     </main>
     <footer><span><i class="dot"></i> Lokal im Browser verarbeitet</span><span>${channels.length} Sender · ${fileName?escapeHtml(fileName):"Bereit"}</span></footer>
-    <input id="fileinput" type="file" hidden accept=".m3u,.m3u8,.csv,.tsv,.conf,.txt,.ini,.chl,.sdx,.db,.abs,.xml,.bin"/>
+    <input id="fileinput" type="file" hidden accept=".chl"/>
     <dialog id="editdialog"><form method="dialog" id="editform"><h2>Sender bearbeiten</h2><label>Sendername<input name="name" required></label><div class="formrow"><label>Nummer<input name="number" type="number" min="1"></label><label>Typ<select name="type"><option>TV</option><option>Radio</option></select></label></div><label>Anbieter<input name="provider"></label><label>Gruppe<input name="group"></label><label>Frequenz<input name="frequency"></label><div class="dialogactions"><button value="cancel">Abbrechen</button><button class="primary" value="save">Speichern</button></div></form></dialog>
   `;
-  app.querySelector<HTMLSelectElement>("#receiverbrand")?.addEventListener("change",e=>{receiverBrand=(e.target as HTMLSelectElement).value;render();});
+  app.querySelector<HTMLSelectElement>("#fileformat")?.addEventListener("change",e=>{selectedFormat=(e.target as HTMLSelectElement).value;});
   app.querySelectorAll<HTMLElement>("[data-action]").forEach(b=>b.addEventListener("click",()=>action(b.dataset.action!)));
   app.querySelectorAll<HTMLElement>("[data-filter]").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.filter as typeof filter;render();}));
   app.querySelectorAll<HTMLInputElement>("[data-select]").forEach(b=>b.addEventListener("change",()=>{b.checked?selected.add(b.dataset.select!):selected.delete(b.dataset.select!);render();}));
@@ -175,7 +168,7 @@ function saveEdit(){
   const data=new FormData(f);snapshot();c.name=String(data.get("name"));c.number=Number(data.get("number"))||c.number;c.type=data.get("type") as "TV"|"Radio";c.provider=String(data.get("provider")||"");c.group=String(data.get("group")||"");c.frequency=String(data.get("frequency")||"");d.close();render();
 }
 async function load(file:File){
-  try{const text=await file.text();const parsed=parseFile(text,file.name);snapshot();channels=parsed;fileName=file.name;selected.clear();filter="Alle";query="";render();}
+  try{const text=await file.text();const parsed=parseFile(text,file.name);snapshot();channels=parsed;fileName=file.name;lastUpdated=new Date(file.lastModified).toLocaleString("de-DE");selected.clear();filter="Alle";query="";render();}
   catch(e){alert(e instanceof Error?e.message:"Datei konnte nicht gelesen werden.");}
 }
 function action(a:string){
@@ -183,10 +176,10 @@ function action(a:string){
   if(a==="add"){snapshot();channels.push({id:uid(),number:channels.length+1,name:"Neuer Sender",type:"TV",provider:"",group:"",frequency:"",source:"",extras:{}});render();edit(channels[channels.length-1].id);return;}
   if(a==="delete"){if(!selected.size)return;snapshot();channels=channels.filter(c=>!selected.has(c.id));selected.clear();channels.forEach((c,i)=>c.number=i+1);render();return;}
   if(a==="undo"){const old=undoStack.pop();if(old){channels=old;selected.clear();render();}return;}
-  if(a==="paste"){const text=app.querySelector<HTMLTextAreaElement>("#paste")?.value||"";try{channels=parseFile(text,"eingefuegt.csv");fileName="Eingefügter Text";render();}catch(e){alert(e instanceof Error?e.message:"Importfehler");}return;}
+  if(a==="paste"){alert("Bitte importiere eine .chl-Datei über „Datei auswählen“.");return;}
   if(a==="export"){exportFile();return;}
   if(a==="sort"){app.querySelector<HTMLSelectElement>("#sort")?.focus();return;}
-  if(a==="help")alert("Kanalwerk wird neu aufgebaut. Dateien werden lokal im Browser verarbeitet."); 
+  if(a==="help")alert("Kanalwerk verarbeitet derzeit CHL-Dateien (.chl) lokal im Browser."); 
 }
 function exportFile(){
   const ext=fileName.split(".").pop()?.toLowerCase()||"csv";
