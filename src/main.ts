@@ -140,7 +140,7 @@ function render() {
   })));
   const rawDetails = (c:Channel, key:string) => { try { const prefix=key.startsWith("TP.")?"TP.":key.startsWith("SAT.")?"SAT.":""; const field=prefix?key.slice(prefix.length):key; const raw=prefix==="TP."?c.extras.tpRaw:prefix==="SAT."?c.extras.satRaw:c.extras.chlRaw; const obj=raw?JSON.parse(raw):{}; const v=obj[field]; return v===undefined?"":typeof v==="object"?JSON.stringify(v):String(v); } catch { return ""; } };
   app.innerHTML=`
-    <header class="titlebar"><div class="brand"><span class="brandmark">K</span><div><strong>Kanalwerk</strong><small>Senderlisten-Editor</small></div></div><div class="window-actions">● ● ●</div></header>
+    <header class="titlebar"><div class="brand"><img class="brandmark" src="./kanalwerk-mark.svg" alt="" /><div><strong>Kanalwerk</strong><small>Senderlisten-Editor</small></div></div><div class="window-actions">● ● ●</div></header>
     <nav class="menubar"><button data-action="open">Datei</button><button data-action="undo">Bearbeiten</button><button data-action="view">Ansicht</button><button data-action="sort">Sortieren</button><button data-action="help">Hilfe</button></nav>
     <div class="toolbar"><button class="primary" data-action="open">Datei öffnen</button><button data-action="add" ${channels.length?"":"disabled"}>＋ Sender</button><button data-action="delete" ${selected.size?"":"disabled"}>Löschen</button><button data-action="undo" ${undoStack.length?"":"disabled"}>↶ Rückgängig</button><span class="toolspacer"></span><button data-action="export" ${channels.length?"":"disabled"}>Exportieren</button><button data-action="updates">Nach Updates suchen</button></div>
     <main class="layout">
