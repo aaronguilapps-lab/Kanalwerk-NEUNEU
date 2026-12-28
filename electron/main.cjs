@@ -17,6 +17,9 @@ function createWindow() {
     }
   });
   win.loadFile(path.join(__dirname, "..", "dist", "index.html"));
+  win.webContents.once("did-finish-load", () => {
+    if (app.isPackaged) autoUpdater.checkForUpdates().catch(error => console.error("Update-Prüfung:", error));
+  });
 }
 app.whenReady().then(() => {
   autoUpdater.autoDownload = false;
@@ -25,6 +28,13 @@ app.whenReady().then(() => {
   app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
+
+autoUpdater.on("update-available", info => {
+  if (win && !win.isDestroyed()) win.webContents.send("updates:available", { version: info.version, releaseNotes: info.releaseNotes || "" });
+});
+autoUpdater.on("update-not-available", info => {
+  if (win && !win.isDestroyed()) win.webContents.send("updates:none", { version: info.version });
+});
 
 ipcMain.handle("updates:check", async () => {
   if (!app.isPackaged) return { status: "dev" };
