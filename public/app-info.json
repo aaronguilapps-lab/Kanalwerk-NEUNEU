@@ -1,0 +1,9 @@
+{
+  "version": "1.1.0",
+  "lastUpdated": "2026-12-28",
+  "changelog": [
+    "Technische Sender-, Transponder- und Satellitendaten sichtbar und bearbeitbar.",
+    "Receiver-Marken-Auswahl und überarbeitete Senderverwaltung.",
+    "Diese Änderungen sind zunächst nur auf der Website. Eine App-Veröffentlichung erfolgt erst nach ausdrücklicher Freigabe."
+  ]
+}
