@@ -84,7 +84,7 @@ function parseFile(text: string, name: string): Channel[] {
         type: /radio/i.test(String(r.TVType || "")) ? "Radio" : "TV",
         provider: String(r.Provider || ""), group: sat ? String(sat.Name || "") : "",
         frequency: tp ? String(tp.Freq || "") : "",
-        source: "", extras: { chlRaw: JSON.stringify(r), tpIndex: String(r.TPIndex ?? "") }
+        source: "", extras: { chlRaw: JSON.stringify(r), tpRaw: tp ? JSON.stringify(tp) : "{}", satRaw: sat ? JSON.stringify(sat) : "{}", tpIndex: String(r.TPIndex ?? ""), satIndex: String(tp?.SatIndex ?? "") }
       };
     });
   }
@@ -131,8 +131,14 @@ function parseFile(text: string, name: string): Channel[] {
 
 function render() {
   const rows=visible().slice().sort((a,b)=>a.number-b.number);
-  const detailKeys = Array.from(new Set(channels.flatMap(c => { try { return c.extras.chlRaw ? Object.keys(JSON.parse(c.extras.chlRaw)) : Object.keys(c.extras); } catch { return Object.keys(c.extras); } }))).filter(k=>!["Name","Provider","TVType","Index"].includes(k));
-  const rawDetails = (c:Channel, key:string) => { try { const r=c.extras.chlRaw ? JSON.parse(c.extras.chlRaw) : c.extras; const v=r[key]; return v===undefined ? "" : typeof v==="object" ? JSON.stringify(v) : String(v); } catch { return ""; } };
+  const detailKeys = Array.from(new Set(channels.flatMap(c => {
+    const keys:string[]=[];
+    for (const [prefix,raw] of [["",c.extras.chlRaw],["TP.",c.extras.tpRaw],["SAT.",c.extras.satRaw]] as [string,string][]) {
+      try { const obj=raw?JSON.parse(raw):{}; keys.push(...Object.keys(obj).filter(k=>!(prefix===""&&["Name","Provider","TVType","Index"].includes(k))).map(k=>prefix+k)); } catch {}
+    }
+    return keys;
+  })));
+  const rawDetails = (c:Channel, key:string) => { try { const prefix=key.startsWith("TP.")?"TP.":key.startsWith("SAT.")?"SAT.":""; const field=prefix?key.slice(prefix.length):key; const raw=prefix==="TP."?c.extras.tpRaw:prefix==="SAT."?c.extras.satRaw:c.extras.chlRaw; const obj=raw?JSON.parse(raw):{}; const v=obj[field]; return v===undefined?"":typeof v==="object"?JSON.stringify(v):String(v); } catch { return ""; } };
   app.innerHTML=`
     <header class="titlebar"><div class="brand"><span class="brandmark">K</span><div><strong>Kanalwerk</strong><small>Senderlisten-Editor</small></div></div><div class="window-actions">● ● ●</div></header>
     <nav class="menubar"><button data-action="open">Datei</button><button data-action="undo">Bearbeiten</button><button data-action="view">Ansicht</button><button data-action="sort">Sortieren</button><button data-action="help">Hilfe</button></nav>
@@ -147,7 +153,7 @@ function render() {
     </main>
     <footer><span><i class="dot"></i> Lokal im Browser verarbeitet</span><span>${channels.length} Sender · ${fileName?escapeHtml(fileName):"Bereit"}</span></footer>
     <input id="fileinput" type="file" hidden accept=".chl"/>
-    <dialog id="editdialog"><form method="dialog" id="editform"><h2>Sender bearbeiten</h2><label>Sendername<input name="name" required></label><div class="formrow"><label>Nummer<input name="number" type="number" min="1"></label><label>Typ<select name="type"><option>TV</option><option>Radio</option></select></label></div><label>Anbieter<input name="provider"></label><label>Gruppe<input name="group"></label><label>Frequenz<input name="frequency"></label><label>Alle Originaldaten (JSON) – hier kannst du auch technische Felder ändern<textarea name="rawRecord" rows="12" spellcheck="false"></textarea></label><div class="dialogactions"><button value="cancel">Abbrechen</button><button class="primary" value="save">Speichern</button></div></form></dialog>
+    <dialog id="editdialog"><form method="dialog" id="editform"><h2>Sender bearbeiten</h2><label>Sendername<input name="name" required></label><div class="formrow"><label>Nummer<input name="number" type="number" min="1"></label><label>Typ<select name="type"><option>TV</option><option>Radio</option></select></label></div><label>Anbieter<input name="provider"></label><label>Gruppe<input name="group"></label><label>Frequenz<input name="frequency"></label><details open><summary><b>Senderdaten</b> (JSON)</summary><label>Alle Senderfelder<textarea name="rawRecord" rows="9" spellcheck="false"></textarea></label></details><details open><summary><b>Transponderdaten</b> (JSON)</summary><label>Frequenz, Polarisation, Symbolrate, FEC usw. – alle vorhandenen Felder<textarea name="tpRecord" rows="8" spellcheck="false"></textarea></label></details><details open><summary><b>Satellitendaten</b> (JSON)</summary><label>Satellit, Position und weitere vorhandene Felder<textarea name="satRecord" rows="6" spellcheck="false"></textarea></label></details><div class="dialogactions"><button value="cancel">Abbrechen</button><button class="primary" value="save">Speichern</button></div></form></dialog>
   `;
   app.querySelector<HTMLSelectElement>("#brandselect")?.addEventListener("change",e=>{selectedBrand=(e.target as HTMLSelectElement).value;render();});
   app.querySelector<HTMLSelectElement>("#fileformat")?.addEventListener("change",e=>{selectedFormat=(e.target as HTMLSelectElement).value;});
@@ -174,12 +180,25 @@ function edit(id:string) {
   (f.elements.namedItem("group") as HTMLInputElement).value=c.group;
   (f.elements.namedItem("frequency") as HTMLInputElement).value=c.frequency;
   (f.elements.namedItem("rawRecord") as HTMLTextAreaElement).value=c.extras.chlRaw ? JSON.stringify(JSON.parse(c.extras.chlRaw),null,2) : JSON.stringify(c.extras,null,2);
+  (f.elements.namedItem("tpRecord") as HTMLTextAreaElement).value=c.extras.tpRaw ? JSON.stringify(JSON.parse(c.extras.tpRaw),null,2) : "{}";
+  (f.elements.namedItem("satRecord") as HTMLTextAreaElement).value=c.extras.satRaw ? JSON.stringify(JSON.parse(c.extras.satRaw),null,2) : "{}";
   d.dataset.id=id;d.showModal();
 }
 function saveEdit(){
   const d=app.querySelector<HTMLDialogElement>("#editdialog")!,f=d.querySelector("form")!,id=d.dataset.id;
   const c=channels.find(x=>x.id===id);if(!c)return;
-  const data=new FormData(f); let raw:Record<string,any>; try { raw=JSON.parse(String(data.get("rawRecord")||"{}")); if(!raw || typeof raw!=="object" || Array.isArray(raw)) throw new Error(); } catch { alert("Die Originaldaten sind kein gültiges JSON. Bitte Syntax prüfen."); return; } snapshot();c.name=String(data.get("name"));c.number=Number(data.get("number"))||c.number;c.type=data.get("type") as "TV"|"Radio";c.provider=String(data.get("provider")||"");c.group=String(data.get("group")||"");c.frequency=String(data.get("frequency")||""); if(c.extras.chlRaw){raw.Name=c.name;raw.Provider=c.provider;raw.TVType=c.type;raw.Index=c.number-1;c.extras.chlRaw=JSON.stringify(raw);} else { c.extras=raw as Record<string,string>; } d.close();render();
+  const data=new FormData(f); let raw:Record<string,any>,tp:Record<string,any>,sat:Record<string,any>;
+  try {
+    raw=JSON.parse(String(data.get("rawRecord")||"{}")); tp=JSON.parse(String(data.get("tpRecord")||"{}")); sat=JSON.parse(String(data.get("satRecord")||"{}"));
+    if(!raw||typeof raw!=="object"||Array.isArray(raw)||!tp||typeof tp!=="object"||Array.isArray(tp)||!sat||typeof sat!=="object"||Array.isArray(sat)) throw new Error();
+  } catch { alert("Mindestens ein Datenbereich enthält kein gültiges JSON. Bitte Syntax prüfen."); return; }
+  snapshot();c.name=String(data.get("name"));c.number=Number(data.get("number"))||c.number;c.type=data.get("type") as "TV"|"Radio";c.provider=String(data.get("provider")||"");c.group=String(data.get("group")||"");c.frequency=String(data.get("frequency")||"");
+  if(c.extras.chlRaw){raw.Name=c.name;raw.Provider=c.provider;raw.TVType=c.type;raw.Index=c.number-1;c.extras.chlRaw=JSON.stringify(raw);
+    const tpIndex=c.extras.tpIndex, satIndex=c.extras.satIndex;
+    channels.forEach(other=>{if(other.extras.tpIndex===tpIndex&&tpIndex!==undefined)other.extras.tpRaw=JSON.stringify(tp);if(other.extras.satIndex===satIndex&&satIndex!==undefined)other.extras.satRaw=JSON.stringify(sat);});
+    c.extras.tpRaw=JSON.stringify(tp);c.extras.satRaw=JSON.stringify(sat);
+  } else { c.extras=raw as Record<string,string>; }
+  d.close();render();
 }
 async function load(file:File){
   try{const text=await file.text();const parsed=parseFile(text,file.name);snapshot();channels=parsed;fileName=file.name;lastUpdated=new Date(file.lastModified).toLocaleString("de-DE");selected.clear();filter="Alle";query="";render();}
@@ -199,7 +218,10 @@ function exportFile(){
   const ext=fileName.split(".").pop()?.toLowerCase()||"csv";
   let content="",type="text/plain";
   if(ext==="chl"){
-    const retained = chlRecords.filter(r=>r.Type!=="ch");
+    const retained = chlRecords.filter(r=>r.Type!=="ch").map(r=>({...r}));
+    const tpUpdates=new Map<string,Record<string,any>>(),satUpdates=new Map<string,Record<string,any>>();
+    channels.forEach(c=>{try{if(c.extras.tpRaw&&c.extras.tpIndex!==undefined)tpUpdates.set(c.extras.tpIndex,JSON.parse(c.extras.tpRaw));if(c.extras.satRaw&&c.extras.satIndex!==undefined)satUpdates.set(c.extras.satIndex,JSON.parse(c.extras.satRaw));}catch{}});
+    retained.forEach(r=>{if(r.Type==="tp"&&tpUpdates.has(String(r.Index)))Object.assign(r,tpUpdates.get(String(r.Index)));if(r.Type==="sat"&&satUpdates.has(String(r.Index)))Object.assign(r,satUpdates.get(String(r.Index)));});
     const updated = channels.map((c,i)=>{
       const original = chlRecords.find(r=>r.Type==="ch" && Number(r.Index)+1===c.number);
       const raw = c.extras.chlRaw ? JSON.parse(c.extras.chlRaw) : (original ? {...original} : {
