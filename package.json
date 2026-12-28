@@ -40,7 +40,8 @@
             "x64"
           ]
         }
-      ]
+      ],
+      "icon": "build/kanalwerk.ico"
     },
     "nsis": {
       "oneClick": false,
