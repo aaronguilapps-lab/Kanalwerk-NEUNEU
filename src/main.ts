@@ -33,8 +33,11 @@ const snapshot = () => { undoStack.push(channels.map(c => ({...c, extras:{...c.e
 function globalRecordObject(raw:string):Record<string,any>{try{return raw?JSON.parse(raw):{};}catch{return {};}}
 function globalFieldInput(section:string,key:string,value:any):string{
   const labels:Record<string,string>={TVType:"TV-Typ",Index:"Nummer",TPIndex:"Transponder-Index",SID:"Service-ID",Name:"Name",VideoPID:"Video-PID",PcrPID:"PCR-PID",PmtPID:"PMT-PID",TTXPID:"Teletext-PID",Provider:"Anbieter",CA:"Verschlüsselt",Lock:"Gesperrt",Skip:"Überspringen",Hide:"Versteckt",VideoType:"Service-Typ",Freq:"Frequenz (MHz)",SR:"Symbolrate",Pol:"Polarität",FEC:"FEC",SatIndex:"Satelliten-Index",Angle:"Position",Band:"Frequenzband"};
-  const complex=value!==null&&typeof value==="object",type=typeof value==="boolean"?"checkbox":typeof value==="number"?"number":"text",shown=complex?JSON.stringify(value,null,2):String(value??"");
-  return `<label class="editfield">${escapeHtml(labels[key]||key.replace(/([a-z])([A-Z])/g,"$1 $2"))}<input data-record="${section}" data-key="${escapeHtml(key)}" data-kind="${complex?"json":type}" type="${type==="checkbox"?"checkbox":type==="number"?"number":"text"}" ${type==="checkbox"?(value?"checked":""):`value="${escapeHtml(shown)}"`} ${complex?'class="jsonfield"':""} /></label>`;
+  const flagKeys=["Lock","Skip","Hide","CA"];
+  const isFlag=flagKeys.includes(key);
+  const complex=value!==null&&typeof value==="object",type=isFlag||typeof value==="boolean"?"checkbox":typeof value==="number"?"number":"text",shown=complex?JSON.stringify(value,null,2):String(value??"");
+  const checked=value===true||value===1||value==="1"||String(value).toLowerCase()==="true"||String(value).toLowerCase()==="yes";
+  return `<label class="editfield ${type==="checkbox"?"editcheck":""}">${escapeHtml(labels[key]||key.replace(/([a-z])([A-Z])/g,"$1 $2"))}<input data-record="${section}" data-key="${escapeHtml(key)}" data-kind="${complex?"json":type}" type="${type==="checkbox"?"checkbox":type==="number"?"number":"text"}" ${type==="checkbox"?(checked?"checked":""):`value="${escapeHtml(shown)}"`} ${complex?'class="jsonfield"':""} /></label>`;
 }
 const visible = () => channels.filter(c => (filter === "Alle" || c.type === filter) && [c.name,c.provider,c.group,c.frequency].join(" ").toLowerCase().includes(query.toLowerCase()));
 
@@ -189,7 +192,7 @@ function edit(id:string) {
   if(!Object.keys(raw).length)Object.assign(raw,{Name:c.name,Provider:c.provider,TVType:c.type,Index:c.number-1});
   if(!Object.keys(tp).length)tp.Freq=c.frequency;if(!Object.keys(sat).length)sat.Name=c.group;
   const draw=(obj:Record<string,any>,section:string,host:string,overrides:Record<string,any>={})=>{app.querySelector<HTMLElement>(host)!.innerHTML=Object.entries({...obj,...overrides}).map(([k,v])=>globalFieldInput(section,k,v)).join("");};
-  draw(raw,"chl","#channel-fields",{Name:c.name,Provider:c.provider,TVType:c.type,Index:c.number});draw(tp,"tp","#tp-fields",{Freq:c.frequency});draw(sat,"sat","#sat-fields",{Name:c.group});
+  draw(raw,"chl","#channel-fields",{Name:c.name,Provider:c.provider,TVType:c.type,Index:c.number,Lock:raw.Lock??false,Skip:raw.Skip??false,Hide:raw.Hide??false,CA:raw.CA??false});draw(tp,"tp","#tp-fields",{Freq:c.frequency});draw(sat,"sat","#sat-fields",{Name:c.group});
   d.dataset.id=id;d.showModal();
 }
 function saveEdit(){
