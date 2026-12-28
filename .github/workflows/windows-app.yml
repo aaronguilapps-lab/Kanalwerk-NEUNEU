@@ -40,6 +40,8 @@ jobs:
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
       - name: Abhängigkeiten installieren
         run: npm install
+      - name: App-Symbol für Windows erzeugen
+        run: node electron/generate-icon.cjs
       - name: Website-Code prüfen und bauen
         run: npm run build
       - name: Windows-Installer bauen und GitHub Release veröffentlichen
