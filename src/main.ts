@@ -161,7 +161,7 @@ function render() {
       <section class="workspace">
         ${channels.length?"" : `<div class="empty"><div class="uploadicon">⇧</div><h1>Senderliste öffnen</h1><p>Lade eine Senderliste hoch oder ziehe eine Datei in dieses Fenster.</p><button class="primary" data-action="open">Datei auswählen</button><div class="formats">CHL (.chl)</div></div>`}
         ${channels.length?`<div class="tabletop"><div><h1>Sender</h1><p>${rows.length} von ${channels.length} Einträgen</p></div><input id="search" placeholder="⌕  Sender suchen …" value="${escapeHtml(query)}"><select id="sort"><option value="">Sortieren …</option><option value="name">Name A–Z</option><option value="number">Sendernummer</option><option value="frequency">Frequenz</option></select></div>
-        <div class="tablewrap"><table><thead><tr><th class="poshead">Neue<br>Pos. <span class="sortmark">⌄</span></th><th>Sendername</th>${displayFields.map(f=>`<th>${escapeHtml(f.label)}</th>`).join("")}</tr></thead><tbody>${rows.map(c=>`<tr data-id="${c.id}" class="${activeRowId===c.id?"row-selected":""}" title="Einfachklick: markieren · Doppelklick: bearbeiten"><td class="poscell">${c.number}</td><td class="channelname"><span>${escapeHtml(c.name)}</span></td>${displayFields.map(f=>{const key=f.keys[0];const value=f.keys.map(k=>valueFor(c,k)).find(v=>v!=="")||"";if(["Lock","Skip","Hide","CA"].includes(key)){const checked=value==="1"||String(value).toLowerCase()==="true"||String(value).toLowerCase()==="yes";return `<td class="flagcell"><input type="checkbox" disabled aria-label="${escapeHtml(f.label)}" ${checked?"checked":""}></td>`;}return `<td>${escapeHtml(value)}</td>`;}).join("")}</tr>`).join("")}</tbody></table></div>`:""}
+        <div class="tablewrap"><table><thead><tr><th class="poshead">Neue<br>Pos. <span class="sortmark">⌄</span></th><th>Sendername</th>${displayFields.map(f=>`<th>${escapeHtml(f.label)}</th>`).join("")}</tr></thead><tbody>${rows.map(c=>`<tr data-id="${c.id}" class="${activeRowId===c.id?"row-selected":""}" title="Einfachklick: markieren · Doppelklick: bearbeiten"><td class="poscell">${c.number}</td><td class="channelname"><span>${escapeHtml(c.name)}</span></td>${displayFields.map(f=>{const key=f.keys[0];const value=f.keys.map(k=>valueFor(c,k)).find(v=>v!=="")||"";if(["Lock","Skip","Hide","CA"].includes(key)){const checked=value==="1"||String(value).toLowerCase()==="true"||String(value).toLowerCase()==="yes";return `<td class="flagcell"><input type="checkbox" data-flag="${key}" data-channel="${c.id}" aria-label="${escapeHtml(f.label)}" ${checked?"checked":""}></td>`;}return `<td>${escapeHtml(value)}</td>`;}).join("")}</tr>`).join("")}</tbody></table></div>`:""}
       </section>
     </main>
     <footer><span><i class="dot"></i> Lokal im Browser verarbeitet</span><span>${channels.length} Sender · ${fileName?escapeHtml(fileName):"Bereit"}</span></footer>
@@ -177,6 +177,19 @@ function render() {
   app.querySelector<HTMLInputElement>("#selectall")?.addEventListener("change",e=>{const on=(e.target as HTMLInputElement).checked;rows.forEach(c=>on?selected.add(c.id):selected.delete(c.id));render();});
   app.querySelector<HTMLInputElement>("#search")?.addEventListener("input",e=>{query=(e.target as HTMLInputElement).value;const pos=(e.target as HTMLInputElement).selectionStart;render();const el=app.querySelector<HTMLInputElement>("#search")!;el.focus();el.setSelectionRange(pos,pos);});
   app.querySelector<HTMLSelectElement>("#sort")?.addEventListener("change",e=>{const k=(e.target as HTMLSelectElement).value as "name"|"number"|"frequency";if(k){snapshot();channels.sort((a,b)=>String(a[k]).localeCompare(String(b[k]),"de",{numeric:true}));channels.forEach((c,i)=>c.number=i+1);render();}});
+  app.querySelectorAll<HTMLInputElement>("input[data-flag][data-channel]").forEach(input=>{
+    input.addEventListener("click",e=>e.stopPropagation());
+    input.addEventListener("change",()=>{
+      const c=channels.find(x=>x.id===input.dataset.channel);if(!c)return;
+      snapshot();
+      const raw=globalRecordObject(c.extras.chlRaw||"{}");
+      const key=input.dataset.flag!;
+      const current=raw[key];
+      raw[key]=typeof current==="boolean"?input.checked:typeof current==="string"?(input.checked?"1":"0")?(input.checked?"1":"0"):(input.checked?1:0);
+      c.extras.chlRaw=JSON.stringify(raw);
+      render();
+    });
+  });
   app.querySelectorAll<HTMLTableRowElement>("tr[data-id]").forEach(row=>{
     row.addEventListener("click",e=>{if((e.target as HTMLElement).closest("input"))return;app.querySelectorAll("tr.row-selected").forEach(r=>r.classList.remove("row-selected"));row.classList.add("row-selected");activeRowId=row.dataset.id!;selected=new Set([activeRowId]);const del=app.querySelector<HTMLButtonElement>('[data-action="delete"]');if(del)del.disabled=false;});
     row.addEventListener("dblclick",e=>{if((e.target as HTMLElement).closest("input"))return;edit(row.dataset.id!);});
