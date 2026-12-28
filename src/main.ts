@@ -217,7 +217,7 @@ function exportFile(){
   }
   else if(ext==="m3u"||ext==="m3u8"){content="#EXTM3U\n"+channels.map(c=>`#EXTINF:-1 tvg-id="${c.provider}" group-title="${c.group}"${c.type==="Radio"?' radio="true"':""},${c.name}\n${c.source}`).join("\n");}
   else {const cols=["Nummer","Name","Typ","Anbieter","Gruppe","Frequenz"];content="\uFEFF"+cols.join(";")+"\r\n"+channels.map(c=>[c.number,c.name,c.type,c.provider,c.group,c.frequency].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(";")).join("\r\n");type="text/csv;charset=utf-8";}
-  const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(fileName.replace(/\.[^.]+$/,"")||"kanalwerk")+"_export."+((ext==="chl")?"chl":(ext==="m3u8")?"m3u8":ext==="m3u"?"m3u":"csv");a.click();URL.revokeObjectURL(url);
+  const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(fileName.replace(/\.[^.]+$/,"")||"kanalwerk")+"_NEU."+((ext==="chl")?"chl":(ext==="m3u8")?"m3u8":ext==="m3u"?"m3u":"csv");a.click();URL.revokeObjectURL(url);
 }
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();action("undo");}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="o"){e.preventDefault();action("open");}if(e.key==="Delete"&&selected.size)action("delete");if(e.key==="Escape")app.querySelector<HTMLDialogElement>("#editdialog")?.close();});
 document.addEventListener("dragover",e=>{e.preventDefault();document.body.classList.add("dragging");});
