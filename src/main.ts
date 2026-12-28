@@ -32,7 +32,7 @@ const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"
 const snapshot = () => { undoStack.push(channels.map(c => ({...c, extras:{...c.extras}}))); if (undoStack.length > 50) undoStack.shift(); };
 function globalRecordObject(raw:string):Record<string,any>{try{return raw?JSON.parse(raw):{};}catch{return {};}}
 function globalFieldInput(section:string,key:string,value:any):string{
-  const labels:Record<string,string>={TVType:"TV-Typ",Index:"Nummer",TPIndex:"Transponder-Index",SID:"Service-ID",Name:"Name",VideoPID:"Video-PID",PcrPID:"PCR-PID",PmtPID:"PMT-PID",TTXPID:"Teletext-PID",Provider:"Anbieter",CA:"Verschlüsselt",Lock:"Gesperrt",Skip:"Überspringen",Hide:"Versteckt",VideoType:"Service-Typ",Freq:"Frequenz (MHz)",SR:"Symbolrate",Pol:"Polarität",FEC:"FEC",SatIndex:"Satelliten-Index",Angle:"Position",Band:"Frequenzband"};
+  const labels:Record<string,string>={TVType:"TV-Typ",Index:"Nummer",TPIndex:"Transponder-Index",SID:"Service-ID",Name:"Name",VideoPID:"Video-PID",AudioPID:"Audio PID",AudioPid:"Audio PID",Audio:"Audio PID",PcrPID:"PCR-PID",PmtPID:"PMT-PID",TTXPID:"Teletext-PID",Provider:"Anbieter",CA:"Verschlüsselt",Lock:"Gesperrt",Skip:"Überspringen",Hide:"Versteckt",VideoType:"Service-Typ",Freq:"Frequenz (MHz)",SR:"Symbolrate",Pol:"Polarität",FEC:"FEC",SatIndex:"Satelliten-Index",Angle:"Position",Band:"Frequenzband"};
   const flagKeys=["Lock","Skip","Hide","CA"];
   const isFlag=flagKeys.includes(key);
   const complex=value!==null&&typeof value==="object",type=isFlag||typeof value==="boolean"?"checkbox":typeof value==="number"?"number":"text",shown=complex?JSON.stringify(value,null,2):String(value??"");
@@ -145,7 +145,7 @@ function render() {
     ["Kurzname","ShortName","Shortname"],["Gesperrt","Lock"],["Überspringen","Skip"],["Versteckt","Hide"],["Verschlüsselt","CA"],
     ["Service Typ","__serviceType","VideoType","ServiceType"],["Frequenz (MHz)","TP.Freq"],["Polarität","TP.Pol"],["Satellit","SAT.Name"],
     ["Netzwerk (ONID)","ONID","TP.ONID"],["TS ID","TSID","TP.TSID"],["Service ID","SID"],["PCR PID","PcrPID"],["Video PID","VideoPID"],
-    ["Audio PID","AudioPID"],["Symbolrate","TP.SR"],["Netzwerk Name","NetworkName","TP.NetworkName"],["Netzwerk Betreiber","NetworkProvider","TP.NetworkProvider"],["Anbieter","Provider"]
+    ["Audio PID","AudioPID","AudioPid","Audio"],["Symbolrate","TP.SR"],["Netzwerk Name","NetworkName","TP.NetworkName"],["Netzwerk Betreiber","NetworkProvider","TP.NetworkProvider"],["Anbieter","Provider"]
   ] as [string,...string[]][];
   const valueFor = (c:Channel,key:string) => {if(key==="__serviceType")return c.type;const p=key.startsWith("TP.")?"TP.":key.startsWith("SAT.")?"SAT.":"",field=p?key.slice(p.length):key;try{const o=JSON.parse(p==="TP."?c.extras.tpRaw||"{}":p==="SAT."?c.extras.satRaw||"{}":c.extras.chlRaw||"{}");const v=o[field];return v==null?"":typeof v==="object"?JSON.stringify(v):String(v);}catch{return "";}};
   const displayFields=fieldDefs.map(([label,...keys])=>({label,keys}));
@@ -193,7 +193,7 @@ function edit(id:string) {
   if(!Object.keys(raw).length)Object.assign(raw,{Name:c.name,Provider:c.provider,TVType:c.type,Index:c.number-1});
   if(!Object.keys(tp).length)tp.Freq=c.frequency;if(!Object.keys(sat).length)sat.Name=c.group;
   const draw=(obj:Record<string,any>,section:string,host:string,overrides:Record<string,any>={})=>{app.querySelector<HTMLElement>(host)!.innerHTML=Object.entries({...obj,...overrides}).map(([k,v])=>globalFieldInput(section,k,v)).join("");};
-  draw(raw,"chl","#channel-fields",{Name:c.name,Provider:c.provider,TVType:c.type,Index:c.number,Lock:raw.Lock??false,Skip:raw.Skip??false,Hide:raw.Hide??false,CA:raw.CA??false});draw(tp,"tp","#tp-fields",{Freq:c.frequency});draw(sat,"sat","#sat-fields",{Name:c.group});
+  draw(raw,"chl","#channel-fields",{Name:c.name,Provider:c.provider,TVType:c.type,Index:c.number,AudioPID:raw.AudioPID??raw.AudioPid??raw.Audio??"" ,Lock:raw.Lock??false,Skip:raw.Skip??false,Hide:raw.Hide??false,CA:raw.CA??false});draw(tp,"tp","#tp-fields",{Freq:c.frequency});draw(sat,"sat","#sat-fields",{Name:c.group});
   d.dataset.id=id;d.showModal();
 }
 function saveEdit(){
