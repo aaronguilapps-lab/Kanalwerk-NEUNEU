@@ -14,6 +14,15 @@ let query = "";
 let fileName = "";
 let undoStack: Channel[][] = [];
 let selectedFormat = "CHL";
+let selectedBrand = "GTMedia";
+const brandFormats: Record<string, string[]> = {
+  GTMedia: [".chl", ".sdx", "modellabhängig weitere"],
+  Engel: [".abs", "modellabhängig weitere"],
+  Ferguson: [".abs", "modellabhängig weitere"],
+  Qviart: [".sdx", ".db", "modellabhängig weitere"],
+  Iris: [".bin", ".xml", "modellabhängig weitere"],
+  Viark: [".chl", ".sdx", "modellabhängig weitere"]
+};
 let lastUpdated = "Noch keine Datei geladen";
 let chlRecords: Record<string, any>[] = [];
 
@@ -127,7 +136,7 @@ function render() {
     <nav class="menubar"><button data-action="open">Datei</button><button data-action="undo">Bearbeiten</button><button data-action="view">Ansicht</button><button data-action="sort">Sortieren</button><button data-action="help">Hilfe</button></nav>
     <div class="toolbar"><button class="primary" data-action="open">Datei öffnen</button><button data-action="add" ${channels.length?"":"disabled"}>＋ Sender</button><button data-action="delete" ${selected.size?"":"disabled"}>Löschen</button><button data-action="undo" ${undoStack.length?"":"disabled"}>↶ Rückgängig</button><span class="toolspacer"></span><button data-action="export" ${channels.length?"":"disabled"}>Exportieren</button></div>
     <main class="layout">
-      <aside class="sidebar"><div class="sidehead">DATEIFORMAT</div><div class="formatrow"><select id="fileformat" aria-label="Dateiformat"><option value="CHL" ${selectedFormat==="CHL"?"selected":""}>CHL (.chl)</option></select><div class="lastupdated"><span>Letzte Aktualisierung</span><b>${escapeHtml(lastUpdated)}</b></div></div><div class="sidehead">KANALLISTE</div><button class="sideitem ${filter==="Alle"?"active":""}" data-filter="Alle">▦ Alle Sender <b>${channels.length}</b></button><button class="sideitem ${filter==="TV"?"active":""}" data-filter="TV">▣ TV <b>${channels.filter(c=>c.type==="TV").length}</b></button><button class="sideitem ${filter==="Radio"?"active":""}" data-filter="Radio">♫ Radio <b>${channels.filter(c=>c.type==="Radio").length}</b></button><div class="sidefoot">${fileName?escapeHtml(fileName):"Keine Datei geladen"}<br><small>${channels.length} Sender erkannt</small></div></aside>
+      <aside class="sidebar"><div class="sidehead">RECEIVER-MARKE</div><select class="brandselect" id="brandselect" aria-label="Receiver-Marke">${Object.keys(brandFormats).map(brand=>`<option value="${brand}" ${selectedBrand===brand?"selected":""}>${brand}</option>`).join("")}</select><div class="brandformats"><b>${selectedBrand} – typische Formate</b><p>${brandFormats[selectedBrand].map(x=>escapeHtml(x)).join(" · ")}</p><small>Je nach Modell und Firmware unterschiedlich. Die Anzeige bedeutet nicht, dass jedes Format bereits importierbar ist.</small></div><div class="sidehead">DATEIFORMAT</div><div class="formatrow"><select id="fileformat" aria-label="Dateiformat"><option value="CHL" ${selectedFormat==="CHL"?"selected":""}>CHL (.chl)</option></select><div class="lastupdated"><span>Letzte Aktualisierung</span><b>${escapeHtml(lastUpdated)}</b></div></div><div class="sidehead">KANALLISTE</div><button class="sideitem ${filter==="Alle"?"active":""}" data-filter="Alle">▦ Alle Sender <b>${channels.length}</b></button><button class="sideitem ${filter==="TV"?"active":""}" data-filter="TV">▣ TV <b>${channels.filter(c=>c.type==="TV").length}</b></button><button class="sideitem ${filter==="Radio"?"active":""}" data-filter="Radio">♫ Radio <b>${channels.filter(c=>c.type==="Radio").length}</b></button><div class="sidefoot">${fileName?escapeHtml(fileName):"Keine Datei geladen"}<br><small>${channels.length} Sender erkannt</small></div></aside>
       <section class="workspace">
         ${channels.length?"" : `<div class="empty"><div class="uploadicon">⇧</div><h1>Senderliste öffnen</h1><p>Lade eine Senderliste hoch oder ziehe eine Datei in dieses Fenster.</p><button class="primary" data-action="open">Datei auswählen</button><div class="formats">CHL (.chl)</div></div>`}
         ${channels.length?`<div class="tabletop"><div><h1>Sender</h1><p>${rows.length} von ${channels.length} Einträgen</p></div><input id="search" placeholder="⌕  Sender suchen …" value="${escapeHtml(query)}"><select id="sort"><option value="">Sortieren …</option><option value="name">Name A–Z</option><option value="number">Sendernummer</option><option value="frequency">Frequenz</option></select></div>
@@ -138,6 +147,7 @@ function render() {
     <input id="fileinput" type="file" hidden accept=".chl"/>
     <dialog id="editdialog"><form method="dialog" id="editform"><h2>Sender bearbeiten</h2><label>Sendername<input name="name" required></label><div class="formrow"><label>Nummer<input name="number" type="number" min="1"></label><label>Typ<select name="type"><option>TV</option><option>Radio</option></select></label></div><label>Anbieter<input name="provider"></label><label>Gruppe<input name="group"></label><label>Frequenz<input name="frequency"></label><div class="dialogactions"><button value="cancel">Abbrechen</button><button class="primary" value="save">Speichern</button></div></form></dialog>
   `;
+  app.querySelector<HTMLSelectElement>("#brandselect")?.addEventListener("change",e=>{selectedBrand=(e.target as HTMLSelectElement).value;render();});
   app.querySelector<HTMLSelectElement>("#fileformat")?.addEventListener("change",e=>{selectedFormat=(e.target as HTMLSelectElement).value;});
   app.querySelectorAll<HTMLElement>("[data-action]").forEach(b=>b.addEventListener("click",()=>action(b.dataset.action!)));
   app.querySelectorAll<HTMLElement>("[data-filter]").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.filter as typeof filter;render();}));
