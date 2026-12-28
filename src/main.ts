@@ -142,7 +142,7 @@ function render() {
   app.innerHTML=`
     <header class="titlebar"><div class="brand"><span class="brandmark">K</span><div><strong>Kanalwerk</strong><small>Senderlisten-Editor</small></div></div><div class="window-actions">● ● ●</div></header>
     <nav class="menubar"><button data-action="open">Datei</button><button data-action="undo">Bearbeiten</button><button data-action="view">Ansicht</button><button data-action="sort">Sortieren</button><button data-action="help">Hilfe</button></nav>
-    <div class="toolbar"><button class="primary" data-action="open">Datei öffnen</button><button data-action="add" ${channels.length?"":"disabled"}>＋ Sender</button><button data-action="delete" ${selected.size?"":"disabled"}>Löschen</button><button data-action="undo" ${undoStack.length?"":"disabled"}>↶ Rückgängig</button><span class="toolspacer"></span><button data-action="export" ${channels.length?"":"disabled"}>Exportieren</button></div>
+    <div class="toolbar"><button class="primary" data-action="open">Datei öffnen</button><button data-action="add" ${channels.length?"":"disabled"}>＋ Sender</button><button data-action="delete" ${selected.size?"":"disabled"}>Löschen</button><button data-action="undo" ${undoStack.length?"":"disabled"}>↶ Rückgängig</button><span class="toolspacer"></span><button data-action="export" ${channels.length?"":"disabled"}>Exportieren</button><button data-action="updates">Nach Updates suchen</button></div>
     <main class="layout">
       <aside class="sidebar"><div class="sidehead">RECEIVER-MARKE</div><select class="brandselect" id="brandselect" aria-label="Receiver-Marke">${Object.keys(brandFormats).map(brand=>`<option value="${brand}" ${selectedBrand===brand?"selected":""}>${brand}</option>`).join("")}</select><div class="brandformats"><b>${selectedBrand} – typische Formate</b><p>${brandFormats[selectedBrand].map(x=>escapeHtml(x)).join(" · ")}</p><small>Je nach Modell und Firmware unterschiedlich. Die Anzeige bedeutet nicht, dass jedes Format bereits importierbar ist.</small></div><div class="lastupdated"><span>Letzte Aktualisierung</span><b>${escapeHtml(lastUpdated)}</b></div><div class="sidehead">KANALLISTE</div><button class="sideitem ${filter==="Alle"?"active":""}" data-filter="Alle">▦ Alle Sender <b>${channels.length}</b></button><button class="sideitem ${filter==="TV"?"active":""}" data-filter="TV">▣ TV <b>${channels.filter(c=>c.type==="TV").length}</b></button><button class="sideitem ${filter==="Radio"?"active":""}" data-filter="Radio">♫ Radio <b>${channels.filter(c=>c.type==="Radio").length}</b></button><div class="sidefoot">${fileName?escapeHtml(fileName):"Keine Datei geladen"}<br><small>${channels.length} Sender erkannt</small></div></aside>
       <section class="workspace">
@@ -206,13 +206,32 @@ async function load(file:File){
   try{const text=await file.text();const parsed=parseFile(text,file.name);snapshot();channels=parsed;fileName=file.name;lastUpdated=new Date(file.lastModified).toLocaleString("de-DE");selected.clear();filter="Alle";query="";render();}
   catch(e){alert(e instanceof Error?e.message:"Datei konnte nicht gelesen werden.");}
 }
+declare global { interface Window { kanalwerkUpdates?: { check:()=>Promise<any>; download:()=>Promise<any>; install:()=>Promise<any>; onProgress:(callback:(percent:number)=>void)=>void } } }
+
+async function updateApp(){
+  const api=window.kanalwerkUpdates;
+  if(!api){alert("Die Update-Funktion ist nur in der installierten Windows-App verfügbar.");return;}
+  const result=await api.check();
+  if(result.status==="dev"){alert("Updates können nur in der installierten Windows-App geprüft werden.");return;}
+  if(result.status==="current"){alert("Kanalwerk ist bereits auf dem neuesten Stand (Version "+result.version+").");return;}
+  if(result.status==="error"){alert("Update-Prüfung fehlgeschlagen: "+result.message);return;}
+  if(result.status==="available"){
+    if(!confirm("Version "+result.version+" ist verfügbar. Möchtest du sie jetzt herunterladen?"))return;
+    api.onProgress(percent=>{const el=document.querySelector<HTMLElement>("#update-progress");if(el)el.textContent="Download: "+percent+"%";});
+    const downloaded=await api.download();
+    if(downloaded.status!=="downloaded"){alert("Update konnte nicht geladen werden: "+(downloaded.message||"Unbekannter Fehler"));return;}
+    if(confirm("Update wurde heruntergeladen. Kanalwerk jetzt schließen und installieren?"))await api.install();
+    else alert("Das Update ist heruntergeladen und wird erst installiert, wenn du es bestätigst.");
+  }
+}
+
 function action(a:string){
   if(a==="open"){app.querySelector<HTMLInputElement>("#fileinput")?.click();return;}
   if(a==="add"){snapshot();channels.push({id:uid(),number:channels.length+1,name:"Neuer Sender",type:"TV",provider:"",group:"",frequency:"",source:"",extras:{}});render();edit(channels[channels.length-1].id);return;}
   if(a==="delete"){if(!selected.size)return;snapshot();channels=channels.filter(c=>!selected.has(c.id));selected.clear();channels.forEach((c,i)=>c.number=i+1);render();return;}
   if(a==="undo"){const old=undoStack.pop();if(old){channels=old;selected.clear();render();}return;}
   if(a==="paste"){alert("Bitte importiere eine .chl-Datei über „Datei auswählen“.");return;}
-  if(a==="export"){exportFile();return;}
+  if(a==="export"){exportFile();return;}\n  if(a==="updates"){void updateApp();return;}
   if(a==="sort"){app.querySelector<HTMLSelectElement>("#sort")?.focus();return;}
   if(a==="help")alert("Kanalwerk verarbeitet derzeit CHL-Dateien (.chl) lokal im Browser."); 
 }
