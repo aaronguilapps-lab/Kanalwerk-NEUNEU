@@ -13,6 +13,17 @@ let filter: "Alle" | "TV" | "Radio" = "Alle";
 let query = "";
 let fileName = "";
 let undoStack: Channel[][] = [];
+let receiverBrand = "GTMedia";
+let chlRecords: Record<string, any>[] = [];
+
+const receiverFormats: Record<string, string> = {
+  "GTMedia": ".chl (Mars-kompatible Modelle), .sdx (modell-/firmwareabhängig), .db (z. B. GTCombo)",
+  "Engel": ".abs (bei mehreren RS-Modellen als USER DB; modellabhängig)",
+  "Ferguson": ".abs (Receiver-Dump mit USERDB; modellabhängig)",
+  "Qviart": ".db (SQLite-Varianten) oder .sdx (z. B. UNIC/MINI/COMBO; Layout beachten)",
+  "Iris": ".xml oder .bin (je nach Modell und Tool; nicht einheitlich)",
+  "Viark": ".chl oder .sdx (firmware-/modellabhängig), bei einzelnen älteren Modellen .db"
+};
 
 const uid = () => crypto.randomUUID();
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
@@ -21,6 +32,7 @@ const visible = () => channels.filter(c => (filter === "Alle" || c.type === filt
 
 function detect(text: string, name: string) {
   const lower = name.toLowerCase();
+  if (lower.endsWith(".chl") || /^\s*\{\s*"Type"\s*:\s*"index"/.test(text)) return "CHL";
   if (lower.endsWith(".m3u") || lower.endsWith(".m3u8") || text.trimStart().startsWith("#EXTM3U")) return "M3U";
   if (lower.endsWith(".csv") || lower.endsWith(".tsv") || text.includes(";") || text.includes("\t")) return "CSV/TSV";
   if (text.includes(":") && text.split("\n").some(l => l.includes(":") && l.split(":").length >= 10)) return "VDR";
@@ -30,6 +42,59 @@ function detect(text: string, name: string) {
 
 function parseFile(text: string, name: string): Channel[] {
   const format = detect(text, name);
+  if (format === "CHL") {
+    const decoder = new TextDecoder();
+    const records: Record<string, any>[] = [];
+    let pos = 0;
+    while (pos < text.length) {
+      while (pos < text.length && /\s/.test(text[pos])) pos++;
+      if (pos >= text.length) break;
+      const parsed = JSON.parse(text.slice(pos));
+      records.push(parsed);
+      break;
+    }
+    // CHL v1 besteht aus mehreren direkt aneinandergehängten JSON-Objekten.
+    // JSON.parse auf dem Gesamttext funktioniert deshalb nicht; Objekte einzeln lesen.
+    records.length = 0;
+    const jsonDecoder = (source: string) => {
+      const out: Record<string, any>[] = [];
+      let at = 0;
+      while (at < source.length) {
+        while (at < source.length && /\s/.test(source[at])) at++;
+        if (at >= source.length) break;
+        let depth = 0, quoted = false, escaped = false, start = at;
+        for (; at < source.length; at++) {
+          const ch = source[at];
+          if (quoted) {
+            if (escaped) escaped = false;
+            else if (ch === "\\\\") escaped = true;
+            else if (ch === '"') quoted = false;
+          } else {
+            if (ch === '"') quoted = true;
+            else if (ch === "{") depth++;
+            else if (ch === "}" && --depth === 0) { at++; break; }
+          }
+        }
+        if (depth !== 0) throw new Error("Die CHL-Datei ist unvollständig oder beschädigt.");
+        out.push(JSON.parse(source.slice(start, at)));
+      }
+      return out;
+    };
+    chlRecords = jsonDecoder(text);
+    const index = chlRecords.find(r => r.Type === "index");
+    if (!index || !chlRecords.some(r => r.Type === "ch")) throw new Error("Die Datei enthält keine gültige CHL-Kanalliste.");
+    const transponders = new Map(chlRecords.filter(r => r.Type === "tp").map(r => [Number(r.Index), r]));
+    return chlRecords.filter(r => r.Type === "ch").map((r, i) => {
+      const tp = transponders.get(Number(r.TPIndex));
+      return {
+        id: uid(), number: Number(r.Index) + 1, name: String(r.Name || "Unbekannt"),
+        type: /radio/i.test(String(r.TVType || "")) ? "Radio" : "TV",
+        provider: String(r.Provider || ""), group: tp ? String(tp.Pol || "") : "",
+        frequency: tp ? String(tp.Freq || "") : "",
+        source: "", extras: { chlRaw: JSON.stringify(r), tpIndex: String(r.TPIndex ?? "") }
+      };
+    });
+  }
   if (format === "M3U") {
     const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
     const result: Channel[] = [];
@@ -78,7 +143,7 @@ function render() {
     <nav class="menubar"><button data-action="open">Datei</button><button data-action="undo">Bearbeiten</button><button data-action="view">Ansicht</button><button data-action="sort">Sortieren</button><button data-action="help">Hilfe</button></nav>
     <div class="toolbar"><button class="primary" data-action="open">Datei öffnen</button><button data-action="add" ${channels.length?"":"disabled"}>＋ Sender</button><button data-action="delete" ${selected.size?"":"disabled"}>Löschen</button><button data-action="undo" ${undoStack.length?"":"disabled"}>↶ Rückgängig</button><span class="toolspacer"></span><button data-action="export" ${channels.length?"":"disabled"}>Exportieren</button></div>
     <main class="layout">
-      <aside class="sidebar"><div class="sidehead">KANALLISTE</div><button class="sideitem ${filter==="Alle"?"active":""}" data-filter="Alle">▦ Alle Sender <b>${channels.length}</b></button><button class="sideitem ${filter==="TV"?"active":""}" data-filter="TV">▣ TV <b>${channels.filter(c=>c.type==="TV").length}</b></button><button class="sideitem ${filter==="Radio"?"active":""}" data-filter="Radio">♫ Radio <b>${channels.filter(c=>c.type==="Radio").length}</b></button><div class="sidefoot">${fileName?escapeHtml(fileName):"Keine Datei geladen"}<br><small>${channels.length} Sender erkannt</small></div></aside>
+      <aside class="sidebar"><div class="sidehead">RECEIVER-MARKE</div><select id="receiverbrand" class="brandselect">${["GTMedia","Engel","Ferguson","Qviart","Iris","Viark"].map(x=>`<option value="${x}" ${receiverBrand===x?"selected":""}>${x}</option>`).join("")}</select><div class="brandformats"><b>Typische Dateiformate</b><p>${escapeHtml(receiverFormats[receiverBrand])}</p><small>Die genaue Datei hängt vom Receiver-Modell und der Firmware ab.</small></div><div class="sidehead">KANALLISTE</div><button class="sideitem ${filter==="Alle"?"active":""}" data-filter="Alle">▦ Alle Sender <b>${channels.length}</b></button><button class="sideitem ${filter==="TV"?"active":""}" data-filter="TV">▣ TV <b>${channels.filter(c=>c.type==="TV").length}</b></button><button class="sideitem ${filter==="Radio"?"active":""}" data-filter="Radio">♫ Radio <b>${channels.filter(c=>c.type==="Radio").length}</b></button><div class="sidefoot">${fileName?escapeHtml(fileName):"Keine Datei geladen"}<br><small>${channels.length} Sender erkannt</small></div></aside>
       <section class="workspace">
         ${channels.length?"" : `<div class="empty"><div class="uploadicon">⇧</div><h1>Senderliste öffnen</h1><p>Lade eine Senderliste hoch oder ziehe eine Datei in dieses Fenster.</p><button class="primary" data-action="open">Datei auswählen</button><div class="formats">M3U · CSV · TSV · VDR</div><textarea id="paste" placeholder="Oder Senderlistentext hier einfügen …"></textarea><button data-action="paste">Text importieren</button></div>`}
         ${channels.length?`<div class="tabletop"><div><h1>Sender</h1><p>${rows.length} von ${channels.length} Einträgen</p></div><input id="search" placeholder="⌕  Sender suchen …" value="${escapeHtml(query)}"><select id="sort"><option value="">Sortieren …</option><option value="name">Name A–Z</option><option value="number">Sendernummer</option><option value="frequency">Frequenz</option></select></div>
@@ -86,9 +151,10 @@ function render() {
       </section>
     </main>
     <footer><span><i class="dot"></i> Lokal im Browser verarbeitet</span><span>${channels.length} Sender · ${fileName?escapeHtml(fileName):"Bereit"}</span></footer>
-    <input id="fileinput" type="file" hidden accept=".m3u,.m3u8,.csv,.tsv,.conf,.txt,.ini,.chl,.sdx"/>
+    <input id="fileinput" type="file" hidden accept=".m3u,.m3u8,.csv,.tsv,.conf,.txt,.ini,.chl,.sdx,.db,.abs,.xml,.bin"/>
     <dialog id="editdialog"><form method="dialog" id="editform"><h2>Sender bearbeiten</h2><label>Sendername<input name="name" required></label><div class="formrow"><label>Nummer<input name="number" type="number" min="1"></label><label>Typ<select name="type"><option>TV</option><option>Radio</option></select></label></div><label>Anbieter<input name="provider"></label><label>Gruppe<input name="group"></label><label>Frequenz<input name="frequency"></label><div class="dialogactions"><button value="cancel">Abbrechen</button><button class="primary" value="save">Speichern</button></div></form></dialog>
   `;
+  app.querySelector<HTMLSelectElement>("#receiverbrand")?.addEventListener("change",e=>{receiverBrand=(e.target as HTMLSelectElement).value;render();});
   app.querySelectorAll<HTMLElement>("[data-action]").forEach(b=>b.addEventListener("click",()=>action(b.dataset.action!)));
   app.querySelectorAll<HTMLElement>("[data-filter]").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.filter as typeof filter;render();}));
   app.querySelectorAll<HTMLInputElement>("[data-select]").forEach(b=>b.addEventListener("change",()=>{b.checked?selected.add(b.dataset.select!):selected.delete(b.dataset.select!);render();}));
@@ -134,9 +200,26 @@ function action(a:string){
 function exportFile(){
   const ext=fileName.split(".").pop()?.toLowerCase()||"csv";
   let content="",type="text/plain";
-  if(ext==="m3u"||ext==="m3u8"){content="#EXTM3U\n"+channels.map(c=>`#EXTINF:-1 tvg-id="${c.provider}" group-title="${c.group}"${c.type==="Radio"?' radio="true"':""},${c.name}\n${c.source}`).join("\n");}
+  if(ext==="chl"){
+    const retained = chlRecords.filter(r=>r.Type!=="ch");
+    const updated = channels.map((c,i)=>{
+      const original = chlRecords.find(r=>r.Type==="ch" && Number(r.Index)+1===c.number);
+      const raw = c.extras.chlRaw ? JSON.parse(c.extras.chlRaw) : (original ? {...original} : {
+        Type:"ch", TVType:c.type, Index:i, TPIndex:0, SID:"0", Name:c.name, VideoPID:0, PcrPID:0, PmtPID:0, TTXPID:0,
+        Provider:c.provider, CA:0, Lock:0, Skip:0, Hide:0, VideoType:"MPEG-2", t2miPg:0, t2miPlpId:0, t2miPayloadPid:0,
+        Audio:[], Sub:[], sattv:null, data_pid:null, PvtPID:null, CaSystemIdList:null
+      });
+      raw.Index=i; raw.Name=c.name; raw.Provider=c.provider; raw.TVType=c.type;
+      return raw;
+    });
+    const indexRecord = retained.find(r=>r.Type==="index");
+    if(indexRecord){indexRecord.ChTV=updated.filter(r=>r.TVType!=="Radio").length;indexRecord.CHRadio=updated.filter(r=>r.TVType==="Radio").length;}
+    content=[...retained,...updated].map(r=>JSON.stringify(r,null,2)).join("\\n")+"\\n";
+    type="application/json;charset=utf-8";
+  }
+  else if(ext==="m3u"||ext==="m3u8"){content="#EXTM3U\n"+channels.map(c=>`#EXTINF:-1 tvg-id="${c.provider}" group-title="${c.group}"${c.type==="Radio"?' radio="true"':""},${c.name}\n${c.source}`).join("\n");}
   else {const cols=["Nummer","Name","Typ","Anbieter","Gruppe","Frequenz"];content="\uFEFF"+cols.join(";")+"\r\n"+channels.map(c=>[c.number,c.name,c.type,c.provider,c.group,c.frequency].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(";")).join("\r\n");type="text/csv;charset=utf-8";}
-  const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(fileName.replace(/\.[^.]+$/,"")||"kanalwerk")+"_export."+((ext==="m3u8")?"m3u8":ext==="m3u"?"m3u":"csv");a.click();URL.revokeObjectURL(url);
+  const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(fileName.replace(/\.[^.]+$/,"")||"kanalwerk")+"_export."+((ext==="chl")?"chl":(ext==="m3u8")?"m3u8":ext==="m3u"?"m3u":"csv");a.click();URL.revokeObjectURL(url);
 }
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();action("undo");}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="o"){e.preventDefault();action("open");}if(e.key==="Delete"&&selected.size)action("delete");if(e.key==="Escape")app.querySelector<HTMLDialogElement>("#editdialog")?.close();});
 document.addEventListener("dragover",e=>{e.preventDefault();document.body.classList.add("dragging");});
