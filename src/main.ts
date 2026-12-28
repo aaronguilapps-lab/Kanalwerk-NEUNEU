@@ -142,11 +142,12 @@ function parseFile(text: string, name: string): Channel[] {
 function render() {
   const rows=visible().slice().sort((a,b)=>a.number-b.number);
   const fieldDefs = [
-    ["Kurzname","ShortName","Shortname"],["Gesperrt","Lock"],["Überspringen","Skip"],["Versteckt","Hide"],["Verschlüsselt","CA"],["Service Typ","VideoType","ServiceType"],
-    ["Frequenz (MHz)","TP.Freq"],["Polarität","TP.Pol"],["Satellit","SAT.Name"],["Netzwerk (ONID)","ONID","TP.ONID"],["TS ID","TSID","TP.TSID"],["Service ID","SID"],
-    ["PCR PID","PcrPID"],["Video PID","VideoPID"],["Audio PID","AudioPID"],["Symbolrate","TP.SR"],["Netzwerk Name","NetworkName","TP.NetworkName"],["Netzwerk Betreiber","NetworkProvider","TP.NetworkProvider"],["Anbieter","Provider"]
+    ["Kurzname","ShortName","Shortname"],["Gesperrt","Lock"],["Überspringen","Skip"],["Versteckt","Hide"],["Verschlüsselt","CA"],
+    ["Service Typ","__serviceType","VideoType","ServiceType"],["Frequenz (MHz)","TP.Freq"],["Polarität","TP.Pol"],["Satellit","SAT.Name"],
+    ["Netzwerk (ONID)","ONID","TP.ONID"],["TS ID","TSID","TP.TSID"],["Service ID","SID"],["PCR PID","PcrPID"],["Video PID","VideoPID"],
+    ["Audio PID","AudioPID"],["Symbolrate","TP.SR"],["Netzwerk Name","NetworkName","TP.NetworkName"],["Netzwerk Betreiber","NetworkProvider","TP.NetworkProvider"],["Anbieter","Provider"]
   ] as [string,...string[]][];
-  const valueFor = (c:Channel,key:string) => {const p=key.startsWith("TP.")?"TP.":key.startsWith("SAT.")?"SAT.":"",field=p?key.slice(p.length):key;try{const o=JSON.parse(p==="TP."?c.extras.tpRaw||"{}":p==="SAT."?c.extras.satRaw||"{}":c.extras.chlRaw||"{}");const v=o[field];return v==null?"":typeof v==="object"?JSON.stringify(v):String(v);}catch{return "";}};
+  const valueFor = (c:Channel,key:string) => {if(key==="__serviceType")return c.type;const p=key.startsWith("TP.")?"TP.":key.startsWith("SAT.")?"SAT.":"",field=p?key.slice(p.length):key;try{const o=JSON.parse(p==="TP."?c.extras.tpRaw||"{}":p==="SAT."?c.extras.satRaw||"{}":c.extras.chlRaw||"{}");const v=o[field];return v==null?"":typeof v==="object"?JSON.stringify(v):String(v);}catch{return "";}};
   const displayFields=fieldDefs.map(([label,...keys])=>({label,keys})).filter(f=>channels.some(c=>f.keys.some(k=>valueFor(c,k)!=="")));
   const recordObject=(raw:string)=>{try{return raw?JSON.parse(raw):{};}catch{return {};}};
   const fieldLabel=(key:string)=>(({TVType:"TV-Typ",Index:"Nummer",TPIndex:"Transponder-Index",SID:"Service-ID",Name:"Name",VideoPID:"Video-PID",PcrPID:"PCR-PID",PmtPID:"PMT-PID",TTXPID:"Teletext-PID",Provider:"Anbieter",CA:"Verschlüsselt",Lock:"Gesperrt",Skip:"Überspringen",Hide:"Versteckt",VideoType:"Service-Typ",Freq:"Frequenz (MHz)",SR:"Symbolrate",Pol:"Polarität",FEC:"FEC",SatIndex:"Satelliten-Index",Angle:"Position",Band:"Frequenzband"} as Record<string,string>)[key]||key.replace(/([a-z])([A-Z])/g,"$1 $2"));
@@ -160,7 +161,7 @@ function render() {
       <section class="workspace">
         ${channels.length?"" : `<div class="empty"><div class="uploadicon">⇧</div><h1>Senderliste öffnen</h1><p>Lade eine Senderliste hoch oder ziehe eine Datei in dieses Fenster.</p><button class="primary" data-action="open">Datei auswählen</button><div class="formats">CHL (.chl)</div></div>`}
         ${channels.length?`<div class="tabletop"><div><h1>Sender</h1><p>${rows.length} von ${channels.length} Einträgen</p></div><input id="search" placeholder="⌕  Sender suchen …" value="${escapeHtml(query)}"><select id="sort"><option value="">Sortieren …</option><option value="name">Name A–Z</option><option value="number">Sendernummer</option><option value="frequency">Frequenz</option></select></div>
-        <div class="tablewrap"><table><thead><tr><th><input type="checkbox" id="selectall"></th><th>Pos.</th><th>Sendername</th><th>Typ</th>${displayFields.map(f=>`<th>${escapeHtml(f.label)}</th>`).join("")}</tr></thead><tbody>${rows.map(c=>`<tr data-id="${c.id}" class="${activeRowId===c.id?"row-selected":""}" title="Einfachklick: markieren · Doppelklick: bearbeiten"><td><input type="checkbox" data-select="${c.id}" ${selected.has(c.id)?"checked":""}></td><td>${c.number}</td><td class="channelname"><span class="avatar">${escapeHtml(c.name.slice(0,1).toUpperCase())}</span><span>${escapeHtml(c.name)}</span></td><td><span class="typepill">${c.type}</span></td>${displayFields.map(f=>`<td>${escapeHtml(f.keys.map(k=>valueFor(c,k)).find(v=>v!=="")||"")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:""}
+        <div class="tablewrap"><table><thead><tr><th class="poshead">Neue<br>Pos. <span class="sortmark">⌄</span></th><th>Sendername</th>${displayFields.map(f=>`<th>${escapeHtml(f.label)}</th>`).join("")}</tr></thead><tbody>${rows.map(c=>`<tr data-id="${c.id}" class="${activeRowId===c.id?"row-selected":""}" title="Einfachklick: markieren · Doppelklick: bearbeiten"><td class="poscell">${c.number}</td><td class="channelname"><span>${escapeHtml(c.name)}</span></td>${displayFields.map(f=>`<td>${escapeHtml(f.keys.map(k=>valueFor(c,k)).find(v=>v!=="")||"")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:""}
       </section>
     </main>
     <footer><span><i class="dot"></i> Lokal im Browser verarbeitet</span><span>${channels.length} Sender · ${fileName?escapeHtml(fileName):"Bereit"}</span></footer>
@@ -177,7 +178,7 @@ function render() {
   app.querySelector<HTMLInputElement>("#search")?.addEventListener("input",e=>{query=(e.target as HTMLInputElement).value;const pos=(e.target as HTMLInputElement).selectionStart;render();const el=app.querySelector<HTMLInputElement>("#search")!;el.focus();el.setSelectionRange(pos,pos);});
   app.querySelector<HTMLSelectElement>("#sort")?.addEventListener("change",e=>{const k=(e.target as HTMLSelectElement).value as "name"|"number"|"frequency";if(k){snapshot();channels.sort((a,b)=>String(a[k]).localeCompare(String(b[k]),"de",{numeric:true}));channels.forEach((c,i)=>c.number=i+1);render();}});
   app.querySelectorAll<HTMLTableRowElement>("tr[data-id]").forEach(row=>{
-    row.addEventListener("click",e=>{if((e.target as HTMLElement).closest("input"))return;app.querySelectorAll("tr.row-selected").forEach(r=>r.classList.remove("row-selected"));row.classList.add("row-selected");activeRowId=row.dataset.id!;});
+    row.addEventListener("click",e=>{if((e.target as HTMLElement).closest("input"))return;app.querySelectorAll("tr.row-selected").forEach(r=>r.classList.remove("row-selected"));row.classList.add("row-selected");activeRowId=row.dataset.id!;selected=new Set([activeRowId]);const del=app.querySelector<HTMLButtonElement>('[data-action="delete"]');if(del)del.disabled=false;});
     row.addEventListener("dblclick",e=>{if((e.target as HTMLElement).closest("input"))return;edit(row.dataset.id!);});
   });
   app.querySelector<HTMLButtonElement>("#edit-cancel")?.addEventListener("click",()=>app.querySelector<HTMLDialogElement>("#editdialog")?.close());
