@@ -290,6 +290,9 @@ document.addEventListener("dragover",e=>{e.preventDefault();document.body.classL
 document.addEventListener("dragleave",()=>document.body.classList.remove("dragging"));
 document.addEventListener("drop",e=>{e.preventDefault();document.body.classList.remove("dragging");const f=(e as DragEvent).dataTransfer?.files[0];if(f)void load(f);});
 render();
+fetch("./app-info.json").then(r=>r.ok?r.json():null).then(info=>{
+  if(info?.lastUpdated){appLastUpdated=new Date(info.lastUpdated+"T12:00:00").toLocaleDateString("de-DE");const el=document.querySelector("#appupdated");if(el)el.textContent=appLastUpdated;}
+}).catch(()=>{});
 if(window.kanalwerkUpdates){
   window.kanalwerkUpdates.onAvailable(info=>showUpdatePopup(info));
 }
