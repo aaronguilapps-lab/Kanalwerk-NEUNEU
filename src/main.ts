@@ -43,7 +43,6 @@ function detect(text: string, name: string) {
 function parseFile(text: string, name: string): Channel[] {
   const format = detect(text, name);
   if (format === "CHL") {
-    const decoder = new TextDecoder();
     // CHL v1 besteht aus mehreren direkt aneinandergehängten JSON-Objekten.
     // JSON.parse auf dem Gesamttext funktioniert deshalb nicht; Objekte einzeln lesen.
     const jsonDecoder = (source: string) => {
@@ -57,7 +56,7 @@ function parseFile(text: string, name: string): Channel[] {
           const ch = source[at];
           if (quoted) {
             if (escaped) escaped = false;
-            else if (ch === "\\\\") escaped = true;
+            else if (ch === "\\") escaped = true;
             else if (ch === '"') quoted = false;
           } else {
             if (ch === '"') quoted = true;
