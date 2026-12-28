@@ -235,7 +235,7 @@ function load(file:File){
   try{const text=await file.text();const parsed=parseFile(text,file.name);snapshot();channels=parsed;fileName=file.name;selected.clear();filter="Alle";query="";render();}
   catch(e){alert(e instanceof Error?e.message:"Datei konnte nicht gelesen werden.");}
 }
-declare global { interface Window { kanalwerkUpdates?: { check:()=>Promise<any>; download:()=>Promise<any>; install:()=>Promise<any>; onProgress:(callback:(percent:number)=>void)=>void } } }
+declare global { interface Window { kanalwerkUpdates?: { check:()=>Promise<any>; download:()=>Promise<any>; install:()=>Promise<any>; onProgress:(callback:(percent:number)=>void)=>void; onAvailable:(callback:(info:any)=>void)=>void } } }
 
 async function updateApp(){
   const api=window.kanalwerkUpdates;
