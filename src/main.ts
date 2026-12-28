@@ -23,7 +23,7 @@ const brandFormats: Record<string, string[]> = {
   Iris: [".bin", ".xml", "modellabhängig weitere"],
   Viark: [".chl", ".sdx", "modellabhängig weitere"]
 };
-let lastUpdated = "Noch keine Datei geladen";
+let appLastUpdated = "28.12.2026";
 let chlRecords: Record<string, any>[] = [];
 
 const uid = () => crypto.randomUUID();
@@ -144,7 +144,7 @@ function render() {
     <nav class="menubar"><button data-action="open">Datei</button><button data-action="undo">Bearbeiten</button><button data-action="view">Ansicht</button><button data-action="sort">Sortieren</button><button data-action="help">Hilfe</button></nav>
     <div class="toolbar"><button class="primary" data-action="open">Datei öffnen</button><button data-action="add" ${channels.length?"":"disabled"}>＋ Sender</button><button data-action="delete" ${selected.size?"":"disabled"}>Löschen</button><button data-action="undo" ${undoStack.length?"":"disabled"}>↶ Rückgängig</button><span class="toolspacer"></span><button data-action="export" ${channels.length?"":"disabled"}>Exportieren</button><button data-action="updates">Nach Updates suchen</button></div>
     <main class="layout">
-      <aside class="sidebar"><div class="sidehead">RECEIVER-MARKE</div><select class="brandselect" id="brandselect" aria-label="Receiver-Marke">${Object.keys(brandFormats).map(brand=>`<option value="${brand}" ${selectedBrand===brand?"selected":""}>${brand}</option>`).join("")}</select><div class="brandformats"><b>${selectedBrand} – typische Formate</b><p>${brandFormats[selectedBrand].map(x=>escapeHtml(x)).join(" · ")}</p><small>Je nach Modell und Firmware unterschiedlich. Die Anzeige bedeutet nicht, dass jedes Format bereits importierbar ist.</small></div><div class="lastupdated"><span>Letzte Aktualisierung</span><b>${escapeHtml(lastUpdated)}</b></div><div class="sidehead">KANALLISTE</div><button class="sideitem ${filter==="Alle"?"active":""}" data-filter="Alle">▦ Alle Sender <b>${channels.length}</b></button><button class="sideitem ${filter==="TV"?"active":""}" data-filter="TV">▣ TV <b>${channels.filter(c=>c.type==="TV").length}</b></button><button class="sideitem ${filter==="Radio"?"active":""}" data-filter="Radio">♫ Radio <b>${channels.filter(c=>c.type==="Radio").length}</b></button><div class="sidefoot">${fileName?escapeHtml(fileName):"Keine Datei geladen"}<br><small>${channels.length} Sender erkannt</small></div></aside>
+      <aside class="sidebar"><div class="sidehead">RECEIVER-MARKE</div><select class="brandselect" id="brandselect" aria-label="Receiver-Marke">${Object.keys(brandFormats).map(brand=>`<option value="${brand}" ${selectedBrand===brand?"selected":""}>${brand}</option>`).join("")}</select><div class="brandformats"><b>${selectedBrand} – typische Formate</b><p>${brandFormats[selectedBrand].map(x=>escapeHtml(x)).join(" · ")}</p><small>Je nach Modell und Firmware unterschiedlich. Die Anzeige bedeutet nicht, dass jedes Format bereits importierbar ist.</small></div><div class="lastupdated"><span>Letzte Aktualisierung</span><b>${escapeHtml(appLastUpdated)}</b></div><div class="sidehead">KANALLISTE</div><button class="sideitem ${filter==="Alle"?"active":""}" data-filter="Alle">▦ Alle Sender <b>${channels.length}</b></button><button class="sideitem ${filter==="TV"?"active":""}" data-filter="TV">▣ TV <b>${channels.filter(c=>c.type==="TV").length}</b></button><button class="sideitem ${filter==="Radio"?"active":""}" data-filter="Radio">♫ Radio <b>${channels.filter(c=>c.type==="Radio").length}</b></button><div class="sidefoot">${fileName?escapeHtml(fileName):"Keine Datei geladen"}<br><small>${channels.length} Sender erkannt</small></div></aside>
       <section class="workspace">
         ${channels.length?"" : `<div class="empty"><div class="uploadicon">⇧</div><h1>Senderliste öffnen</h1><p>Lade eine Senderliste hoch oder ziehe eine Datei in dieses Fenster.</p><button class="primary" data-action="open">Datei auswählen</button><div class="formats">CHL (.chl)</div></div>`}
         ${channels.length?`<div class="tabletop"><div><h1>Sender</h1><p>${rows.length} von ${channels.length} Einträgen</p></div><input id="search" placeholder="⌕  Sender suchen …" value="${escapeHtml(query)}"><select id="sort"><option value="">Sortieren …</option><option value="name">Name A–Z</option><option value="number">Sendernummer</option><option value="frequency">Frequenz</option></select></div>
@@ -153,6 +153,7 @@ function render() {
     </main>
     <footer><span><i class="dot"></i> Lokal im Browser verarbeitet</span><span>${channels.length} Sender · ${fileName?escapeHtml(fileName):"Bereit"}</span></footer>
     <input id="fileinput" type="file" hidden accept=".chl"/>
+    <dialog id="updatedialog"><h2 id="update-title">Kanalwerk-Update verfügbar</h2><p id="update-version"></p><div id="update-notes" class="updatenotes"></div><p id="update-progress" class="updateprogress"></p><div class="dialogactions"><button id="update-later">Später</button><button class="primary" id="update-now">Update herunterladen</button></div></dialog>
     <dialog id="editdialog"><form method="dialog" id="editform"><h2>Sender bearbeiten</h2><label>Sendername<input name="name" required></label><div class="formrow"><label>Nummer<input name="number" type="number" min="1"></label><label>Typ<select name="type"><option>TV</option><option>Radio</option></select></label></div><label>Anbieter<input name="provider"></label><label>Gruppe<input name="group"></label><label>Frequenz<input name="frequency"></label><details open><summary><b>Senderdaten</b> (JSON)</summary><label>Alle Senderfelder<textarea name="rawRecord" rows="9" spellcheck="false"></textarea></label></details><details open><summary><b>Transponderdaten</b> (JSON)</summary><label>Frequenz, Polarisation, Symbolrate, FEC usw. – alle vorhandenen Felder<textarea name="tpRecord" rows="8" spellcheck="false"></textarea></label></details><details open><summary><b>Satellitendaten</b> (JSON)</summary><label>Satellit, Position und weitere vorhandene Felder<textarea name="satRecord" rows="6" spellcheck="false"></textarea></label></details><div class="dialogactions"><button value="cancel">Abbrechen</button><button class="primary" value="save">Speichern</button></div></form></dialog>
   `;
   app.querySelector<HTMLSelectElement>("#brandselect")?.addEventListener("change",e=>{selectedBrand=(e.target as HTMLSelectElement).value;render();});
@@ -202,8 +203,36 @@ function saveEdit(){
   } else { c.extras=raw as Record<string,string>; }
   d.close();render();
 }
-async function load(file:File){
-  try{const text=await file.text();const parsed=parseFile(text,file.name);snapshot();channels=parsed;fileName=file.name;lastUpdated=new Date(file.lastModified).toLocaleString("de-DE");selected.clear();filter="Alle";query="";render();}
+async function showUpdatePopup(info:any){
+  const api=window.kanalwerkUpdates;if(!api)return;
+  const dialog=document.querySelector<HTMLDialogElement>("#updatedialog");
+  if(!dialog)return;
+  const version=String(info.version||"Neue Version");
+  const notes=info.releaseNotes;
+  const noteText=Array.isArray(notes)?notes.map((n:any)=>typeof n==="string"?n:(n.note||"")).join("\n"):typeof notes==="string"?notes:"";
+  dialog.querySelector("#update-version")!.textContent="Version "+version+" ist verfügbar.";
+  dialog.querySelector("#update-notes")!.textContent=noteText.trim()||"Verbesserungen und Fehlerbehebungen. Die vollständigen Änderungen werden mit dem Update angezeigt.";
+  const progress=dialog.querySelector<HTMLElement>("#update-progress")!;
+  progress.textContent="";
+  const later=dialog.querySelector<HTMLButtonElement>("#update-later")!;
+  const now=dialog.querySelector<HTMLButtonElement>("#update-now")!;
+  later.onclick=()=>dialog.close();
+  now.disabled=false;now.textContent="Update herunterladen";
+  now.onclick=async()=>{
+    now.disabled=true;now.textContent="Wird heruntergeladen …";
+    api.onProgress(percent=>{progress.textContent="Download: "+percent+"%";});
+    const result=await api.download();
+    if(result.status!=="downloaded"){progress.textContent="Download fehlgeschlagen: "+(result.message||"Bitte später erneut versuchen.");now.disabled=false;now.textContent="Erneut versuchen";return;}
+    progress.textContent="Download abgeschlossen.";
+    now.textContent="Jetzt installieren";
+    now.disabled=false;
+    now.onclick=async()=>{await api.install();};
+  };
+  if(!dialog.open)dialog.showModal();
+}
+
+function load(file:File){
+  try{const text=await file.text();const parsed=parseFile(text,file.name);snapshot();channels=parsed;fileName=file.name;selected.clear();filter="Alle";query="";render();}
   catch(e){alert(e instanceof Error?e.message:"Datei konnte nicht gelesen werden.");}
 }
 declare global { interface Window { kanalwerkUpdates?: { check:()=>Promise<any>; download:()=>Promise<any>; install:()=>Promise<any>; onProgress:(callback:(percent:number)=>void)=>void } } }
@@ -267,3 +296,7 @@ document.addEventListener("dragover",e=>{e.preventDefault();document.body.classL
 document.addEventListener("dragleave",()=>document.body.classList.remove("dragging"));
 document.addEventListener("drop",e=>{e.preventDefault();document.body.classList.remove("dragging");const f=(e as DragEvent).dataTransfer?.files[0];if(f)void load(f);});
 render();
+if(window.kanalwerkUpdates){
+  window.kanalwerkUpdates.onAvailable(info=>showUpdatePopup(info));
+}
+
