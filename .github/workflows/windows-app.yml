@@ -14,6 +14,9 @@ jobs:
     steps:
       - name: Repository auschecken
         uses: actions/checkout@v4
+      - name: App-Version aus dem Release-Tag übernehmen
+        shell: bash
+        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version
       - name: Node.js einrichten
         uses: actions/setup-node@v4
         with:
@@ -23,5 +26,12 @@ jobs:
         run: npm install
       - name: Windows-App bauen und GitHub Release erstellen
         run: npx electron-builder --win nsis --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Release-Beschreibung mit Neuerungen setzen
+        shell: bash
+        run: |
+          NOTES_FILE="release-notes/${GITHUB_REF_NAME#v}.md"
+          if [ -f "$NOTES_FILE" ]; then gh release edit "$GITHUB_REF_NAME" --notes-file "$NOTES_FILE"; fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
