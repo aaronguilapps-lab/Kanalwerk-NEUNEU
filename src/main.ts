@@ -130,7 +130,9 @@ function parseFile(text: string, name: string): Channel[] {
 }
 
 function render() {
-  const rows=visible();
+  const rows=visible().slice().sort((a,b)=>a.number-b.number);
+  const detailKeys = Array.from(new Set(channels.flatMap(c => { try { return c.extras.chlRaw ? Object.keys(JSON.parse(c.extras.chlRaw)) : Object.keys(c.extras); } catch { return Object.keys(c.extras); } }))).filter(k=>!["Name","Provider","TVType","Index"].includes(k));
+  const rawDetails = (c:Channel, key:string) => { try { const r=c.extras.chlRaw ? JSON.parse(c.extras.chlRaw) : c.extras; const v=r[key]; return v===undefined ? "" : typeof v==="object" ? JSON.stringify(v) : String(v); } catch { return ""; } };
   app.innerHTML=`
     <header class="titlebar"><div class="brand"><span class="brandmark">K</span><div><strong>Kanalwerk</strong><small>Senderlisten-Editor</small></div></div><div class="window-actions">● ● ●</div></header>
     <nav class="menubar"><button data-action="open">Datei</button><button data-action="undo">Bearbeiten</button><button data-action="view">Ansicht</button><button data-action="sort">Sortieren</button><button data-action="help">Hilfe</button></nav>
@@ -140,12 +142,12 @@ function render() {
       <section class="workspace">
         ${channels.length?"" : `<div class="empty"><div class="uploadicon">⇧</div><h1>Senderliste öffnen</h1><p>Lade eine Senderliste hoch oder ziehe eine Datei in dieses Fenster.</p><button class="primary" data-action="open">Datei auswählen</button><div class="formats">CHL (.chl)</div></div>`}
         ${channels.length?`<div class="tabletop"><div><h1>Sender</h1><p>${rows.length} von ${channels.length} Einträgen</p></div><input id="search" placeholder="⌕  Sender suchen …" value="${escapeHtml(query)}"><select id="sort"><option value="">Sortieren …</option><option value="name">Name A–Z</option><option value="number">Sendernummer</option><option value="frequency">Frequenz</option></select></div>
-        <div class="tablewrap"><table><thead><tr><th><input type="checkbox" id="selectall"></th><th>Nr.</th><th>Sendername</th><th>Typ</th><th>Anbieter</th><th>Gruppe</th><th>Frequenz</th><th></th></tr></thead><tbody>${rows.map(c=>`<tr data-id="${c.id}"><td><input type="checkbox" data-select="${c.id}" ${selected.has(c.id)?"checked":""}></td><td>${c.number}</td><td class="channelname"><span class="avatar">${escapeHtml(c.name.slice(0,1).toUpperCase())}</span><button class="linklike" data-edit="${c.id}">${escapeHtml(c.name)}</button></td><td><span class="typepill">${c.type}</span></td><td>${escapeHtml(c.provider)}</td><td>${escapeHtml(c.group)}</td><td>${escapeHtml(c.frequency)}</td><td><button class="iconbtn" data-edit="${c.id}">✎</button></td></tr>`).join("")}</tbody></table></div>`:""}
+        <div class="tablewrap"><table><thead><tr><th><input type="checkbox" id="selectall"></th><th>Nr.</th><th>Sendername</th><th>Typ</th><th>Anbieter</th><th>Gruppe</th><th>Frequenz</th>${detailKeys.map(k=>`<th>${escapeHtml(k)}</th>`).join("")}<th>Bearbeiten</th></tr></thead><tbody>${rows.map(c=>`<tr data-id="${c.id}" title="Doppelklick zum Bearbeiten"><td><input type="checkbox" data-select="${c.id}" ${selected.has(c.id)?"checked":""}></td><td>${c.number}</td><td class="channelname"><span class="avatar">${escapeHtml(c.name.slice(0,1).toUpperCase())}</span><button class="linklike" data-edit="${c.id}">${escapeHtml(c.name)}</button></td><td><span class="typepill">${c.type}</span></td><td>${escapeHtml(c.provider)}</td><td>${escapeHtml(c.group)}</td><td>${escapeHtml(c.frequency)}</td>${detailKeys.map(k=>`<td>${escapeHtml(rawDetails(c,k))}</td>`).join("")}<td><button class="iconbtn" data-edit="${c.id}">✎</button></td></tr>`).join("")}</tbody></table></div>`:""}
       </section>
     </main>
     <footer><span><i class="dot"></i> Lokal im Browser verarbeitet</span><span>${channels.length} Sender · ${fileName?escapeHtml(fileName):"Bereit"}</span></footer>
     <input id="fileinput" type="file" hidden accept=".chl"/>
-    <dialog id="editdialog"><form method="dialog" id="editform"><h2>Sender bearbeiten</h2><label>Sendername<input name="name" required></label><div class="formrow"><label>Nummer<input name="number" type="number" min="1"></label><label>Typ<select name="type"><option>TV</option><option>Radio</option></select></label></div><label>Anbieter<input name="provider"></label><label>Gruppe<input name="group"></label><label>Frequenz<input name="frequency"></label><div class="dialogactions"><button value="cancel">Abbrechen</button><button class="primary" value="save">Speichern</button></div></form></dialog>
+    <dialog id="editdialog"><form method="dialog" id="editform"><h2>Sender bearbeiten</h2><label>Sendername<input name="name" required></label><div class="formrow"><label>Nummer<input name="number" type="number" min="1"></label><label>Typ<select name="type"><option>TV</option><option>Radio</option></select></label></div><label>Anbieter<input name="provider"></label><label>Gruppe<input name="group"></label><label>Frequenz<input name="frequency"></label><label>Alle Originaldaten (JSON) – hier kannst du auch technische Felder ändern<textarea name="rawRecord" rows="12" spellcheck="false"></textarea></label><div class="dialogactions"><button value="cancel">Abbrechen</button><button class="primary" value="save">Speichern</button></div></form></dialog>
   `;
   app.querySelector<HTMLSelectElement>("#brandselect")?.addEventListener("change",e=>{selectedBrand=(e.target as HTMLSelectElement).value;render();});
   app.querySelector<HTMLSelectElement>("#fileformat")?.addEventListener("change",e=>{selectedFormat=(e.target as HTMLSelectElement).value;});
@@ -156,6 +158,7 @@ function render() {
   app.querySelector<HTMLInputElement>("#search")?.addEventListener("input",e=>{query=(e.target as HTMLInputElement).value;const pos=(e.target as HTMLInputElement).selectionStart;render();const el=app.querySelector<HTMLInputElement>("#search")!;el.focus();el.setSelectionRange(pos,pos);});
   app.querySelector<HTMLSelectElement>("#sort")?.addEventListener("change",e=>{const k=(e.target as HTMLSelectElement).value as "name"|"number"|"frequency";if(k){snapshot();channels.sort((a,b)=>String(a[k]).localeCompare(String(b[k]),"de",{numeric:true}));channels.forEach((c,i)=>c.number=i+1);render();}});
   app.querySelectorAll<HTMLElement>("[data-edit]").forEach(b=>b.addEventListener("click",()=>edit(b.dataset.edit!)));
+  app.querySelectorAll<HTMLTableRowElement>("tr[data-id]").forEach(row=>row.addEventListener("dblclick",e=>{if((e.target as HTMLElement).closest("input,button"))return;edit(row.dataset.id!);}));
   app.querySelector<HTMLInputElement>("#fileinput")?.addEventListener("change",async e=>{const f=(e.target as HTMLInputElement).files?.[0];if(f)await load(f);});
   app.querySelector<HTMLTextAreaElement>("#paste")?.addEventListener("keydown",e=>{if(e.ctrlKey&&e.key==="Enter")action("paste");});
   app.querySelector("#editform")?.addEventListener("submit",e=>{e.preventDefault();saveEdit();});
@@ -170,12 +173,13 @@ function edit(id:string) {
   (f.elements.namedItem("provider") as HTMLInputElement).value=c.provider;
   (f.elements.namedItem("group") as HTMLInputElement).value=c.group;
   (f.elements.namedItem("frequency") as HTMLInputElement).value=c.frequency;
+  (f.elements.namedItem("rawRecord") as HTMLTextAreaElement).value=c.extras.chlRaw ? JSON.stringify(JSON.parse(c.extras.chlRaw),null,2) : JSON.stringify(c.extras,null,2);
   d.dataset.id=id;d.showModal();
 }
 function saveEdit(){
   const d=app.querySelector<HTMLDialogElement>("#editdialog")!,f=d.querySelector("form")!,id=d.dataset.id;
   const c=channels.find(x=>x.id===id);if(!c)return;
-  const data=new FormData(f);snapshot();c.name=String(data.get("name"));c.number=Number(data.get("number"))||c.number;c.type=data.get("type") as "TV"|"Radio";c.provider=String(data.get("provider")||"");c.group=String(data.get("group")||"");c.frequency=String(data.get("frequency")||"");d.close();render();
+  const data=new FormData(f); let raw:Record<string,any>; try { raw=JSON.parse(String(data.get("rawRecord")||"{}")); if(!raw || typeof raw!=="object" || Array.isArray(raw)) throw new Error(); } catch { alert("Die Originaldaten sind kein gültiges JSON. Bitte Syntax prüfen."); return; } snapshot();c.name=String(data.get("name"));c.number=Number(data.get("number"))||c.number;c.type=data.get("type") as "TV"|"Radio";c.provider=String(data.get("provider")||"");c.group=String(data.get("group")||"");c.frequency=String(data.get("frequency")||""); if(c.extras.chlRaw){raw.Name=c.name;raw.Provider=c.provider;raw.TVType=c.type;raw.Index=c.number-1;c.extras.chlRaw=JSON.stringify(raw);} else { c.extras=raw as Record<string,string>; } d.close();render();
 }
 async function load(file:File){
   try{const text=await file.text();const parsed=parseFile(text,file.name);snapshot();channels=parsed;fileName=file.name;lastUpdated=new Date(file.lastModified).toLocaleString("de-DE");selected.clear();filter="Alle";query="";render();}
