@@ -41,7 +41,7 @@ ipcMain.handle("updates:check", async () => {
   try {
     const result = await autoUpdater.checkForUpdates();
     if (!result || !result.updateInfo || result.updateInfo.version === app.getVersion()) return { status: "current", version: app.getVersion() };
-    return { status: "available", version: result.updateInfo.version };
+    return { status: "available", version: result.updateInfo.version, releaseNotes: result.updateInfo.releaseNotes || "" };
   } catch (error) {
     return { status: "error", message: error.message || "Update-Prüfung fehlgeschlagen." };
   }
