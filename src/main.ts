@@ -185,7 +185,7 @@ function render() {
       const raw=globalRecordObject(c.extras.chlRaw||"{}");
       const key=input.dataset.flag!;
       const current=raw[key];
-      raw[key]=typeof current==="boolean"?input.checked:typeof current==="string"?(input.checked?"1":"0")?(input.checked?"1":"0"):(input.checked?1:0);
+      raw[key]=typeof current==="boolean"?input.checked:typeof current==="string"?(input.checked?"1":"0"):(input.checked?1:0);
       c.extras.chlRaw=JSON.stringify(raw);
       render();
     });
