@@ -73,12 +73,14 @@ function parseFile(text: string, name: string): Channel[] {
     const index = chlRecords.find(r => r.Type === "index");
     if (!index || !chlRecords.some(r => r.Type === "ch")) throw new Error("Die Datei enthält keine gültige CHL-Kanalliste.");
     const transponders = new Map(chlRecords.filter(r => r.Type === "tp").map(r => [Number(r.Index), r]));
+    const satellites = new Map(chlRecords.filter(r => r.Type === "sat").map(r => [Number(r.Index), r]));
     return chlRecords.filter(r => r.Type === "ch").map((r, i) => {
       const tp = transponders.get(Number(r.TPIndex));
+      const sat = tp ? satellites.get(Number(tp.SatIndex)) : undefined;
       return {
         id: uid(), number: Number(r.Index) + 1, name: String(r.Name || "Unbekannt"),
         type: /radio/i.test(String(r.TVType || "")) ? "Radio" : "TV",
-        provider: String(r.Provider || ""), group: tp ? String(tp.Pol || "") : "",
+        provider: String(r.Provider || ""), group: sat ? String(sat.Name || "") : "",
         frequency: tp ? String(tp.Freq || "") : "",
         source: "", extras: { chlRaw: JSON.stringify(r), tpIndex: String(r.TPIndex ?? "") }
       };
