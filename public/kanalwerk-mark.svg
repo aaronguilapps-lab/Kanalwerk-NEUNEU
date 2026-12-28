@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071426"/><stop offset="1" stop-color="#020711"/></linearGradient>
+ <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#43eaff"/><stop offset=".48" stop-color="#087bff"/><stop offset="1" stop-color="#1237a8"/></linearGradient>
+ <linearGradient id="silver" x1="0" y1="0" x2="0.9" y2="1"><stop stop-color="#fff"/><stop offset=".52" stop-color="#b9c9dc"/><stop offset="1" stop-color="#647b99"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect x="14" y="14" width="484" height="484" rx="104" fill="url(#bg)" stroke="url(#blue)" stroke-width="13"/>
+<rect x="55" y="92" width="402" height="294" rx="27" fill="#081a31" stroke="#718aa9" stroke-width="9"/>
+<rect x="70" y="108" width="372" height="262" rx="14" fill="#061326"/>
+<path d="M116 343V151h72v111l117-111h92L264 270l137 73h-99l-114-63v63z" fill="url(#silver)" stroke="#d7efff" stroke-width="4" stroke-linejoin="round"/>
+<path d="M58 352c110-91 242-135 382-115" fill="none" stroke="url(#blue)" stroke-width="20" stroke-linecap="round" filter="url(#glow)"/>
+<path d="M361 72q49 1 74 35M372 101q30 1 45 22M385 130q15 0 22 12" fill="none" stroke="#16a8ff" stroke-width="13" stroke-linecap="round" filter="url(#glow)"/>
+<path d="M365 77l-36 62q-5 10 5 17l45 25q12 7 19-5l20-38z" fill="url(#silver)" stroke="#d7eaff" stroke-width="4"/>
+<circle cx="378" cy="147" r="13" fill="#102c4c" stroke="#dcecff" stroke-width="4"/>
+<path d="M256 416h-90" stroke="#168cff" stroke-width="9" stroke-linecap="round" opacity=".8"/>
+<path d="M346 416h-90" stroke="#168cff" stroke-width="9" stroke-linecap="round" opacity=".8"/>
+</svg>
