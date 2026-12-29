@@ -481,7 +481,7 @@ document.addEventListener("dragleave",()=>document.body.classList.remove("draggi
 document.addEventListener("drop",e=>{e.preventDefault();document.body.classList.remove("dragging");const f=(e as DragEvent).dataTransfer?.files[0];if(f)void load(f);});
 try{favorites=new Set(JSON.parse(localStorage.getItem("kw-favorites")||"[]"));hiddenColumns=new Set(JSON.parse(localStorage.getItem("kw-columns")||"[]"));darkMode=localStorage.getItem("kw-dark")==="1";if(darkMode)document.body.classList.add("dark-mode");}catch{}
 render();
-restoreBackup();
+// Keine automatische Wiederherstellung beim Neuladen. Manuell weiterhin über Datei > Sicherung wiederherstellen möglich.
 window.addEventListener("beforeunload",saveBackup);
 fetch("./app-info.json").then(r=>r.ok?r.json():null).then(info=>{
   if(info?.lastUpdated){appLastUpdated=new Date(info.lastUpdated+"T12:00:00").toLocaleDateString("de-DE");const el=document.querySelector("#appupdated");if(el)el.textContent=appLastUpdated;}
