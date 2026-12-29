@@ -6,6 +6,7 @@ type Channel = {
   extras: Record<string, string>;
 };
 
+declare const __APP_VERSION__: string;
 const app = document.querySelector<HTMLDivElement>("#app")!;
 let channels: Channel[] = [];
 let selected = new Set<string>();
@@ -188,7 +189,7 @@ function render() {
   const fieldLabel=(key:string)=>(({TVType:"TV-Typ",Index:"Nummer",TPIndex:"Transponder-Index",SID:"Service-ID",Name:"Name",VideoPID:"Video-PID",PcrPID:"PCR-PID",PmtPID:"PMT-PID",TTXPID:"Teletext-PID",Provider:"Anbieter",CA:"Verschlüsselt",Lock:"Gesperrt",Skip:"Überspringen",Hide:"Versteckt",VideoType:"Service-Typ",Freq:"Frequenz (MHz)",SR:"Symbolrate",Pol:"Polarität",FEC:"FEC",SatIndex:"Satelliten-Index",Angle:"Position",Band:"Frequenzband"} as Record<string,string>)[key]||key.replace(/([a-z])([A-Z])/g,"$1 $2"));
   const fieldInput=(section:string,key:string,value:any)=>{const complex=value!==null&&typeof value==="object",type=typeof value==="boolean"?"checkbox":typeof value==="number"?"number":"text",shown=complex?JSON.stringify(value,null,2):String(value??"");return `<label class="editfield">${escapeHtml(fieldLabel(key))}<input data-record="${section}" data-key="${escapeHtml(key)}" data-kind="${complex?"json":type}" type="${type==="checkbox"?"checkbox":type==="number"?"number":"text"}" ${type==="checkbox"?(value?"checked":""):`value="${escapeHtml(shown)}"`} ${complex?'class="jsonfield"':""} /></label>`;};
   app.innerHTML=`
-    <header class="titlebar"><div class="brand"><img class="brandmark" src="./kanalwerk-mark.svg" alt="" /><div><strong>Kanalwerk</strong><small>Senderlisten-Editor</small></div></div><div class="window-actions">● ● ●</div></header>
+    <header class="titlebar"><div class="brand"><img class="brandmark" src="./kanalwerk-mark.svg" alt="" /><div><div class="brand-title"><strong>Kanalwerk</strong><span class="version-badge">v${escapeHtml(__APP_VERSION__)}</span></div><small>Senderlisten-Editor</small></div></div><div class="window-actions">● ● ●</div></header>
     <nav class="menubar">
       <div class="menu-group"><button data-menu="datei">Datei</button><div class="menu-dropdown" data-menu-panel="datei"><button data-action="open">Datei öffnen …</button><button data-action="export">Senderliste exportieren</button><button data-action="restore">Sicherung wiederherstellen</button></div></div>
       <div class="menu-group"><button data-menu="bearbeiten">Bearbeiten</button><div class="menu-dropdown" data-menu-panel="bearbeiten"><button data-action="undo">Rückgängig</button><button data-action="multi">Mehrere Sender bearbeiten</button><button data-action="favorite">Favoriten umschalten</button><button data-action="pid">PID-Prüfung</button><button data-action="duplicates">Doppelte Sender erkennen</button></div></div>
