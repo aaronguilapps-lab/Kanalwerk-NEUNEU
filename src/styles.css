@@ -53,3 +53,12 @@ body.dark-mode .menu-dropdown{background:#293442;border-color:#465466}
 body.dark-mode .menu-dropdown button{color:#e5eaf0}
 body.dark-mode .menu-dropdown button:hover{background:#35485d}
 body.dark-mode .ticket-card{border-color:#465466}
+
+
+.ticket-message{border:1px solid #e1e6eb;border-radius:6px;padding:9px 11px;margin:8px 0;background:#f8fafc}
+.ticket-message b{font-size:12px;color:#354252}.ticket-message small{display:block;color:#8793a0;font-size:10px;margin-top:3px}.ticket-message p{margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ticket-secret{display:block;padding:10px;background:#fff4d8;border:1px solid #e6ce8b;border-radius:6px;overflow-wrap:anywhere;user-select:all}
+.admin-thread{margin:12px 0;padding-top:8px;border-top:1px solid #e7ebef}
+.ticket-card form{margin-top:10px}.ticket-card textarea{display:block;width:100%;margin-top:5px;border:1px solid #d8dfe6;border-radius:6px;padding:9px;font:13px "Segoe UI",Arial,sans-serif}
+.ticket-card form button{margin-top:7px;padding:8px 12px;border:1px solid #1769aa;border-radius:6px;cursor:pointer}
+body.dark-mode .ticket-message{background:#293442;border-color:#465466}body.dark-mode .ticket-message b{color:#e5eaf0}body.dark-mode .ticket-card textarea{background:#293442;color:#e5eaf0;border-color:#465466}body.dark-mode .ticket-secret{background:#4a3c20;color:#fff0c2;border-color:#796333}
