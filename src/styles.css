@@ -73,3 +73,20 @@ body.dark-mode .ticket-message{background:#293442;border-color:#465466}body.dark
 .ticket-delete:disabled{opacity:.55;cursor:wait}
 body.dark-mode .ticket-tools input,body.dark-mode .ticket-tools select{background:#293442;color:#e5eaf0;border-color:#465466}
 body.dark-mode .ticket-delete{background:#3a2528;color:#ffb4ad;border-color:#88454a}
+
+
+.ticket-confirm-dialog{width:min(440px,calc(100% - 32px));padding:25px;border:1px solid #e3a1a1;border-radius:14px;box-shadow:0 22px 70px #0005;text-align:center;color:#202936}
+.ticket-confirm-dialog::backdrop{background:#101820a8;backdrop-filter:blur(3px)}
+.ticket-confirm-icon{width:46px;height:46px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;background:#fff0ee;color:#c62828;font-size:26px;font-weight:800}
+.ticket-confirm-dialog h2{margin:8px 0 12px;font-size:21px}
+.ticket-confirm-dialog p{line-height:1.5;color:#596575}
+.ticket-confirm-dialog .ticket-confirm-subject{font-weight:700;color:#202936;overflow-wrap:anywhere}
+.ticket-confirm-actions{display:flex;justify-content:center;gap:10px;margin-top:22px}
+.ticket-confirm-actions button{padding:10px 15px;border-radius:7px;border:1px solid #cbd3dc;background:#f7f9fb;cursor:pointer;font-weight:600}
+.ticket-confirm-actions .ticket-confirm-delete{background:#c62828;color:white;border-color:#c62828}
+.ticket-confirm-actions .ticket-confirm-delete:hover{background:#a91f1f}
+body.dark-mode .ticket-confirm-dialog{background:#202b38;color:#edf2f7;border-color:#75494b}
+body.dark-mode .ticket-confirm-dialog p{color:#c0cad5}
+body.dark-mode .ticket-confirm-dialog .ticket-confirm-subject{color:#fff}
+body.dark-mode .ticket-confirm-actions button{background:#344252;color:#edf2f7;border-color:#526174}
+body.dark-mode .ticket-confirm-actions .ticket-confirm-delete{background:#b83232;border-color:#b83232}
