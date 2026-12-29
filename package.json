@@ -14,7 +14,6 @@
     "typescript": "^5.7.3",
     "vite": "^6.0.7",
     "electron": "^35.0.0",
-    "electron-builder": "^26.0.12",
     "sharp": "^0.33.5",
     "png-to-ico": "^2.1.8"
   },
@@ -24,6 +23,7 @@
   "build": {
     "appId": "de.kanalwerk.app",
     "productName": "Kanalwerk",
+    "artifactName": "${productName}-Setup-${version}.${ext}",
     "directories": {
       "output": "release"
     },
