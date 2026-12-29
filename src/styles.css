@@ -62,3 +62,14 @@ body.dark-mode .ticket-card{border-color:#465466}
 .ticket-card form{margin-top:10px}.ticket-card textarea{display:block;width:100%;margin-top:5px;border:1px solid #d8dfe6;border-radius:6px;padding:9px;font:13px "Segoe UI",Arial,sans-serif}
 .ticket-card form button{margin-top:7px;padding:8px 12px;border:1px solid #1769aa;border-radius:6px;cursor:pointer}
 body.dark-mode .ticket-message{background:#293442;border-color:#465466}body.dark-mode .ticket-message b{color:#e5eaf0}body.dark-mode .ticket-card textarea{background:#293442;color:#e5eaf0;border-color:#465466}body.dark-mode .ticket-secret{background:#4a3c20;color:#fff0c2;border-color:#796333}
+
+
+.ticket-tools{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0 16px}
+.ticket-tools input{flex:1;min-width:220px;padding:9px 11px;border:1px solid #d8dfe6;border-radius:6px;font:13px "Segoe UI",Arial,sans-serif}
+.ticket-tools select{padding:9px 11px;border:1px solid #d8dfe6;border-radius:6px;background:#fff}
+.ticket-card[hidden]{display:none!important}
+.ticket-delete{margin-top:10px;padding:8px 11px;border:1px solid #c33;border-radius:6px;background:#fff;color:#b42318;cursor:pointer}
+.ticket-delete:hover{background:#fff1f0}
+.ticket-delete:disabled{opacity:.55;cursor:wait}
+body.dark-mode .ticket-tools input,body.dark-mode .ticket-tools select{background:#293442;color:#e5eaf0;border-color:#465466}
+body.dark-mode .ticket-delete{background:#3a2528;color:#ffb4ad;border-color:#88454a}
