@@ -45,19 +45,32 @@ jobs:
       - name: Website-Code prüfen und bauen
         run: npm run build
       - name: Windows-Installer bauen und GitHub Release veröffentlichen
-        run: npx electron-builder --win nsis --publish always
+        run: npx electron-builder --win nsis --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Release-Beschreibung setzen und Update-Release veröffentlichen
+      - name: Installer und Update-Dateien als ein Release veröffentlichen
         shell: bash
         run: |
           TAG="v${APP_VERSION}"
           NOTES_FILE="release-notes/${APP_VERSION}.md"
+          EXE="release/Kanalwerk Setup ${APP_VERSION}.exe"
+          BLOCKMAP="${EXE}.blockmap"
+          YML="release/latest.yml"
+
+          test -f "$EXE" || { echo "Installer fehlt: $EXE"; exit 1; }
+          test -f "$BLOCKMAP" || { echo "Blockmap fehlt: $BLOCKMAP"; exit 1; }
+          test -f "$YML" || { echo "latest.yml fehlt: $YML"; exit 1; }
+
+          # Alte/doppelte Release-Einträge mit demselben Tag entfernen.
+          RELEASE_IDS=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id")
+          for RELEASE_ID in $RELEASE_IDS; do
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
+          done
+
           if [ -f "$NOTES_FILE" ]; then
-            gh release edit "$TAG" --notes-file "$NOTES_FILE"
+            gh release create "$TAG" "$EXE" "$BLOCKMAP" "$YML" --title "$APP_VERSION" --notes-file "$NOTES_FILE" --verify-tag
+          else
+            gh release create "$TAG" "$EXE" "$BLOCKMAP" "$YML" --title "$APP_VERSION" --notes "Kanalwerk $APP_VERSION" --verify-tag
           fi
-          # electron-builder uploads assets to a draft release.
-          # Publish it so electron-updater can discover latest.yml.
-          gh release edit "$TAG" --draft=false
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
