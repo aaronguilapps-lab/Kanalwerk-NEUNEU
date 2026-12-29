@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Zu veröffentlichende App-Version (z. B. 1.1.1)"
+        description: "Zu veröffentlichende App-Version (z. B. 1.1.4)"
         required: true
         default: "1.1.4"
         type: string
@@ -44,7 +44,7 @@ jobs:
         run: node electron/generate-icon.cjs
       - name: Website-Code prüfen und bauen
         run: npm run build
-      - name: Windows-Installer bauen und GitHub Release veröffentlichen
+      - name: Windows-Installer bauen
         run: npx electron-builder --win nsis --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -53,7 +53,7 @@ jobs:
         run: |
           TAG="v${APP_VERSION}"
           NOTES_FILE="release-notes/${APP_VERSION}.md"
-          EXE="release/Kanalwerk Setup ${APP_VERSION}.exe"
+          EXE="release/Kanalwerk-Setup-${APP_VERSION}.exe"
           BLOCKMAP="${EXE}.blockmap"
           YML="release/latest.yml"
 
