@@ -69,7 +69,7 @@ function transponderView(){const m=new Map<string,Channel[]>();channels.forEach(
 async function multiEdit(){const list=channels.filter(c=>selected.has(c.id));if(!list.length){uiAlert("Mehrere Sender mit Strg-Klick markieren.");return;}const p=await uiPrompt("Neuer Anbieter für "+list.length+" Sender (leer = unverändert):");if(p===null)return;const g=await uiPrompt("Neuer Satellit/Gruppe (leer = unverändert):");if(g===null)return;snapshot();list.forEach(c=>{const r=rawOf(c);if(p){r.Provider=p;c.provider=p;}if(g){c.group=g;const t=globalRecordObject(c.extras.satRaw||"{}");t.Name=g;c.extras.satRaw=JSON.stringify(t);}c.extras.chlRaw=JSON.stringify(r);});render();}
 function favoriteToggle(){if(!selected.size){uiAlert("Zuerst Sender markieren.");return;}const remove=[...selected].every(id=>favorites.has(id));selected.forEach(id=>remove?favorites.delete(id):favorites.add(id));try{localStorage.setItem("kw-favorites",JSON.stringify([...favorites]));}catch{}render();}
 async function columnsDialog(){const all=["Kurzname","Gesperrt","Überspringen","Versteckt","Verschlüsselt","Service Typ","Frequenz (MHz)","Polarität","Satellit","Netzwerk (ONID)","TS ID","Service ID","PCR PID","Video PID","Audio PID","Symbolrate","Netzwerk Name","Netzwerk Betreiber","Anbieter"];const ans=await uiPrompt("Sichtbare Spalten (Namen kommagetrennt):\n"+all.join(", "),all.filter(x=>!hiddenColumns.has(x)).join(", "));if(ans===null)return;const keep=new Set(ans.split(",").map(x=>x.trim()));hiddenColumns=new Set(all.filter(x=>!keep.has(x)));try{localStorage.setItem("kw-columns",JSON.stringify([...hiddenColumns]));}catch{}render();}
-function darkToggle(){darkMode=!darkMode;document.body.classList.toggle("dark-mode",darkMode);try{localStorage.setItem("kw-dark",darkMode?"1":"0");}catch{}}
+function applyTheme(){document.documentElement.classList.toggle("dark-mode",darkMode);document.body.classList.toggle("dark-mode",darkMode);document.documentElement.style.colorScheme=darkMode?"dark":"light";}\nfunction darkToggle(){darkMode=!darkMode;applyTheme();try{localStorage.setItem("kw-dark",darkMode?"1":"0");}catch{}}
 
 function detect(text: string, name: string) {
   const lower = name.toLowerCase();
@@ -545,7 +545,7 @@ document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLower
 document.addEventListener("dragover",e=>{e.preventDefault();document.body.classList.add("dragging");});
 document.addEventListener("dragleave",()=>document.body.classList.remove("dragging"));
 document.addEventListener("drop",e=>{e.preventDefault();document.body.classList.remove("dragging");const f=(e as DragEvent).dataTransfer?.files[0];if(f)void load(f);});
-try{favorites=new Set(JSON.parse(localStorage.getItem("kw-favorites")||"[]"));hiddenColumns=new Set(JSON.parse(localStorage.getItem("kw-columns")||"[]"));darkMode=localStorage.getItem("kw-dark")==="1";if(darkMode)document.body.classList.add("dark-mode");}catch{}
+try{favorites=new Set(JSON.parse(localStorage.getItem("kw-favorites")||"[]"));hiddenColumns=new Set(JSON.parse(localStorage.getItem("kw-columns")||"[]"));darkMode=localStorage.getItem("kw-dark")==="1";if(darkMode)applyTheme();}catch{}
 render();
 // Keine automatische Wiederherstellung beim Neuladen. Manuell weiterhin über Datei > Sicherung wiederherstellen möglich.
 window.addEventListener("beforeunload",saveBackup);
