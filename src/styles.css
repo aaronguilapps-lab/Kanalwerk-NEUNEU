@@ -108,3 +108,7 @@ body.dark-mode .kw-dialog-actions button{background:#344252;color:#edf2f7;border
 body.dark-mode .kw-dialog-actions .kw-primary{background:#1769aa;border-color:#1769aa;color:#fff}
 body.dark-mode .kw-dialog-actions .kw-danger{background:#b83232;border-color:#b83232;color:#fff}
 body.dark-mode .kw-dialog-input{background:#293442;color:#edf2f7;border-color:#526174}
+
+
+.installed-version-label{display:block;margin-top:9px;font-size:11px;color:var(--muted,#7b8794)}
+.installed-version{display:block;font-size:13px;font-weight:700;color:var(--text,#202936)}
