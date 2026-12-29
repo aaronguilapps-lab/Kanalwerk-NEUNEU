@@ -309,6 +309,24 @@ function makeDialog(id:string,title:string,content:string){
   return d;
 }
 
+function confirmTicketDelete(subject:string):Promise<boolean>{
+  const id="ticket-delete-confirm-dialog";
+  document.getElementById(id)?.remove();
+  const d=document.createElement("dialog");
+  d.id=id;
+  d.className="ticket-confirm-dialog";
+  d.innerHTML='<div class="ticket-confirm-icon">!</div><h2>Ticket wirklich löschen?</h2><p class="ticket-confirm-subject"></p><p>Das Ticket und der gesamte zugehörige Nachrichtenverlauf werden endgültig gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.</p><div class="ticket-confirm-actions"><button type="button" class="ticket-confirm-cancel">Abbrechen</button><button type="button" class="ticket-confirm-delete">Endgültig löschen</button></div>';
+  d.querySelector<HTMLElement>(".ticket-confirm-subject")!.textContent=subject;
+  document.body.appendChild(d);
+  return new Promise(resolve=>{
+    const finish=(answer:boolean)=>{d.close();d.remove();resolve(answer);};
+    d.querySelector(".ticket-confirm-cancel")?.addEventListener("click",()=>finish(false));
+    d.querySelector(".ticket-confirm-delete")?.addEventListener("click",()=>finish(true));
+    d.addEventListener("cancel",e=>{e.preventDefault();finish(false);},{once:true});
+    d.showModal();
+  });
+}
+
 async function sha256Hex(value:string){
   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
   return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -380,7 +398,7 @@ async function adminTicketsDialog(){
         const ticketId=button.dataset.ticketDelete!;
         const card=button.closest<HTMLElement>("[data-admin-ticket]");
         const subject=card?.querySelector("b")?.textContent||"dieses Ticket";
-        if(!confirm('Soll "'+subject+'" wirklich endgültig gelöscht werden? Auch alle zugehörigen Chatnachrichten werden gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.'))return;
+        if(!await confirmTicketDelete(subject))return;
         button.disabled=true;
         try{
           await supabaseFetch("/rest/v1/support_tickets?id=eq."+encodeURIComponent(ticketId),{method:"DELETE",headers:{"Prefer":"return=minimal"}});
