@@ -63,7 +63,6 @@ function detect(text: string, name: string) {
 }
 
 function parseFile(text: string, name: string): Channel[] {
-  const extension = name.toLowerCase().split(".").pop() || "";
   const format = detect(text, name);
   if (format === "CHL") {
     // CHL v1 besteht aus mehreren direkt aneinandergehängten JSON-Objekten.
