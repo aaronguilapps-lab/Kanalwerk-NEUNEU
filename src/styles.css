@@ -112,3 +112,73 @@ body.dark-mode .kw-dialog-input{background:#293442;color:#edf2f7;border-color:#5
 
 .installed-version-label{display:block;margin-top:9px;font-size:11px;color:var(--muted,#7b8794)}
 .installed-version{display:block;font-size:13px;font-weight:700;color:var(--text,#202936)}
+
+
+/* Kanalwerk – konsistentes dunkles Farbschema */
+:root.dark-mode,html.dark-mode{color-scheme:dark;background:#111827}
+html.dark-mode body,body.dark-mode{background:#111827!important;color:#e5eaf2!important}
+body.dark-mode .titlebar,body.dark-mode .menubar,body.dark-mode footer{background:#172233!important;color:#e6edf7!important;border-color:#2b3a4e!important}
+body.dark-mode .toolbar,body.dark-mode .sidebar{background:#182538!important;color:#e6edf7!important;border-color:#2b3a4e!important}
+body.dark-mode .workspace{background:#111827!important;color:#e5eaf2!important}
+body.dark-mode .brand strong,body.dark-mode .tabletop h1,body.dark-mode .empty h1,body.dark-mode .edithead h2{color:#f3f6fb!important}
+body.dark-mode .brand small,body.dark-mode .sidehead,body.dark-mode .lastupdated span,body.dark-mode .tabletop p,body.dark-mode .sidefoot small{color:#9eacc0!important}
+body.dark-mode .brandformats,body.dark-mode .lastupdated,body.dark-mode .empty,body.dark-mode .format-panel{background:#1b293c!important;color:#dce5f1!important;border-color:#33445b!important;box-shadow:0 8px 26px #050b1580}
+body.dark-mode .brandformats b,body.dark-mode .format-panel h2,body.dark-mode .format-panel-grid>div>b,body.dark-mode .format-request b{color:#edf3fb!important}
+body.dark-mode .brandformats p,body.dark-mode .format-panel p{color:#b4c1d2!important}
+body.dark-mode .brandformats small,body.dark-mode .format-panel small{color:#91a1b6!important}
+body.dark-mode .sideitem,body.dark-mode .menubar button{color:#cbd6e5!important}
+body.dark-mode .sideitem:hover,body.dark-mode .menubar button:hover,body.dark-mode .toolbar button:hover{background:#263a53!important}
+body.dark-mode .sideitem.active{background:#174a70!important;color:#f2f8ff!important}
+body.dark-mode .sideitem b{color:#9eb0c5!important}
+body.dark-mode .toolbar button{background:#223249!important;color:#e4edf8!important;border-color:#3a4e68!important}
+body.dark-mode .toolbar button.primary,body.dark-mode .toolbar .primary,body.dark-mode .primary{background:#1674bd!important;color:#fff!important;border-color:#258bd5!important}
+body.dark-mode input,body.dark-mode select,body.dark-mode textarea,body.dark-mode .format-request-fields input{background:#111d2d!important;color:#e5edf7!important;border-color:#40536d!important}
+body.dark-mode input::placeholder,body.dark-mode textarea::placeholder{color:#8495aa!important}
+body.dark-mode input:focus,body.dark-mode select:focus,body.dark-mode textarea:focus{outline:2px solid #287fbd!important;outline-offset:1px}
+body.dark-mode .tablewrap{background:#152236!important;border-color:#354861!important}
+body.dark-mode table{background:#152236!important;color:#e2eaf4!important}
+body.dark-mode thead,body.dark-mode thead tr,body.dark-mode thead th{background:#203149!important;color:#bdcce0!important}
+body.dark-mode th,body.dark-mode td{background-color:transparent!important;color:#d8e2ef!important;border-color:#34465d!important}
+body.dark-mode tbody tr:nth-child(even){background:#19283b!important}
+body.dark-mode tbody tr:nth-child(odd){background:#152236!important}
+body.dark-mode tbody tr:hover{background:#243a54!important}
+body.dark-mode tbody tr.row-selected,body.dark-mode tbody tr.row-selected:hover{background:#17466d!important}
+body.dark-mode .poscell{color:#75baff!important}
+body.dark-mode .linklike{color:#d8e7f8!important}
+body.dark-mode .typepill{background:#293d55!important;color:#c5d6e9!important}
+body.dark-mode .iconbtn{color:#b3c2d5!important}
+body.dark-mode .avatar{background:#29435e!important;color:#9bcfff!important}
+body.dark-mode .format-panel-grid>div{background:#17263a!important;border-color:#354861!important}
+body.dark-mode .format-request{border-color:#354861!important}
+body.dark-mode .receiver-extensions,body.dark-mode .supported-extensions{color:#80c0ff!important}
+body.dark-mode .import-supported{background:#183c35!important;color:#9be0c3!important;border-color:#286451!important}
+body.dark-mode .edithead,body.dark-mode .editbody,body.dark-mode .editdialog .dialogactions{background:#1b293c!important;color:#e5edf7!important;border-color:#354861!important}
+body.dark-mode .editsection{border-color:#354861!important}
+body.dark-mode .editsection h3,body.dark-mode .editfield{color:#c3d0df!important}
+body.dark-mode .editfield input,body.dark-mode .editfield.editcheck{background:#111d2d!important;color:#e5edf7!important;border-color:#40536d!important}
+body.dark-mode .dialogactions button{background:#26384f!important;color:#e5edf7!important;border-color:#40536d!important}
+body.dark-mode .dialogactions .primary{background:#1674bd!important;color:#fff!important}
+body.dark-mode dialog,body.dark-mode .kw-dialog,body.dark-mode .ticket-confirm-dialog{background:#1b293c!important;color:#e7eef8!important;border-color:#3a4d66!important}
+body.dark-mode dialog h2,body.dark-mode .kw-dialog h2{color:#f2f6fc!important}
+body.dark-mode dialog label,body.dark-mode .ticket-confirm-dialog p{color:#bdcadb!important}
+body.dark-mode .kw-dialog-body{background:#111d2d!important;color:#dce6f2!important}
+body.dark-mode .kw-dialog-actions button{background:#26384f!important;color:#e7eef8!important;border-color:#40536d!important}
+body.dark-mode .kw-dialog-actions .kw-primary{background:#1674bd!important;color:#fff!important}
+body.dark-mode .kw-dialog-actions .kw-danger,body.dark-mode .ticket-confirm-actions .ticket-confirm-delete{background:#b93643!important;color:#fff!important}
+body.dark-mode .updatenotes{background:#111d2d!important;color:#dce6f2!important;border-color:#40536d!important}
+body.dark-mode .menu-dropdown{background:#1b293c!important;border-color:#40536d!important}
+body.dark-mode .menu-dropdown button{color:#dce6f2!important}
+body.dark-mode .menu-dropdown button:hover{background:#2a405a!important}
+body.dark-mode .ticket-card{background:#1b293c!important;color:#dce6f2!important;border-color:#40536d!important}
+body.dark-mode .ticket-card p,body.dark-mode .ticket-message p{color:#dce6f2!important}
+body.dark-mode .ticket-card small,body.dark-mode .ticket-message small{color:#9eacc0!important}
+body.dark-mode .ticket-message{background:#111d2d!important;border-color:#40536d!important}
+body.dark-mode .ticket-message b{color:#edf3fb!important}
+body.dark-mode .ticket-tools input,body.dark-mode .ticket-tools select,body.dark-mode .ticket-card textarea{background:#111d2d!important;color:#e5edf7!important;border-color:#40536d!important}
+body.dark-mode .ticket-secret{background:#40351e!important;color:#ffe7a3!important;border-color:#806b37!important}
+body.dark-mode .ticket-delete{background:#42252d!important;color:#ffb6bd!important;border-color:#8f4652!important}
+body.dark-mode .ticket-confirm-icon{background:#47272d!important;color:#ffb6bd!important}
+body.dark-mode .lastupdated b,body.dark-mode .installed-version{color:#eaf2fc!important}
+body.dark-mode .dot{background:#42cf91}
+body.dark-mode ::selection{background:#245d8c;color:#fff}
+@media(max-width:720px){body.dark-mode .sidebar{background:#182538!important}}
