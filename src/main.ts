@@ -18,12 +18,12 @@ let undoStack: Channel[][] = [];
 let selectedFormat = "CHL";
 let selectedBrand = "GTMedia";
 const brandFormats: Record<string, string[]> = {
-  GTMedia: [".chl", ".sdx", "modellabhängig weitere"],
-  Engel: [".abs", "modellabhängig weitere"],
-  Ferguson: [".abs", "modellabhängig weitere"],
-  Qviart: [".sdx", ".db", "modellabhängig weitere"],
-  Iris: [".bin", ".xml", "modellabhängig weitere"],
-  Viark: [".chl", ".sdx", "modellabhängig weitere"]
+  GTMedia: [".chl", ".sdx"],
+  Engel: [],
+  Ferguson: [".rs232"],
+  Qviart: [".db", ".bin", ".sdx"],
+  Iris: [],
+  Viark: [".chl", ".sdx"]
 };
 let appLastUpdated = "28.12.2026";
 let chlRecords: Record<string, any>[] = [];
@@ -170,7 +170,7 @@ function render() {
     <main class="layout">
       <aside class="sidebar"><div class="sidehead">RECEIVER-MARKE</div><select class="brandselect" id="brandselect" aria-label="Receiver-Marke">${Object.keys(brandFormats).map(brand=>`<option value="${brand}" ${selectedBrand===brand?"selected":""}>${brand}</option>`).join("")}</select><div class="brandformats"><b>${selectedBrand} – typische Formate</b><p>${brandFormats[selectedBrand].map(x=>escapeHtml(x)).join(" · ")}</p><small>Je nach Modell und Firmware unterschiedlich. Die Anzeige bedeutet nicht, dass jedes Format bereits importierbar ist.</small></div><div class="lastupdated"><span>Letzte Aktualisierung</span><b id="appupdated">${escapeHtml(appLastUpdated)}</b></div><div class="sidehead">KANALLISTE</div><button class="sideitem ${filter==="Alle"?"active":""}" data-filter="Alle">▦ Alle Sender <b>${channels.length}</b></button><button class="sideitem ${filter==="TV"?"active":""}" data-filter="TV">▣ TV <b>${channels.filter(c=>c.type==="TV").length}</b></button><button class="sideitem ${filter==="Radio"?"active":""}" data-filter="Radio">♫ Radio <b>${channels.filter(c=>c.type==="Radio").length}</b></button><button class="sideitem ${filter==="Favoriten"?"active":""}" data-filter="Favoriten">☆ Favoriten <b>${favorites.size}</b></button><div class="sidefoot">${fileName?escapeHtml(fileName):"Keine Datei geladen"}<br><small>${channels.length} Sender erkannt</small></div></aside>
       <section class="workspace">
-        ${channels.length?"" : `<div class="empty"><div class="uploadicon">⇧</div><h1>Senderliste öffnen</h1><p>Lade eine Senderliste hoch oder ziehe eine Datei in dieses Fenster.</p><button class="primary" data-action="open">Datei auswählen</button><div class="formats">CHL (.chl)</div></div>`}
+        ${channels.length?"" : `<div class="empty"><div class="uploadicon">⇧</div><h1>Senderliste öffnen</h1><p>Lade eine Senderliste hoch oder ziehe eine Datei in dieses Fenster.</p><button class="primary" data-action="open">Datei auswählen</button><div class="formats">Datei auswählen oder hier ablegen</div></div><section class="format-panel"><div class="format-panel-head"><div><h2>Dateiformate für ${escapeHtml(selectedBrand)}</h2><p>Die Auswahl der Receiver-Marke passt diese Übersicht automatisch an.</p></div><span class="import-supported">Kanalwerk-Import: <b>.chl</b></span></div><div class="format-panel-grid"><div><b>Von diesem Receiver bekannte Endungen</b><p class="receiver-extensions">${brandFormats[selectedBrand].length?brandFormats[selectedBrand].map(x=>escapeHtml(x)).join(" · "):"Für diese Marke sind noch keine Endungen zuverlässig hinterlegt."}</p><small>Die tatsächlichen Dateien können je nach Modell und Firmware abweichen.</small></div><div><b>Direkt in Kanalwerk importierbar</b><p class="supported-extensions">.chl</p><small>Andere Endungen werden erst nach Implementierung des jeweiligen Importformats unterstützt.</small></div></div><div class="format-request"><div><b>Dein Dateiformat fehlt?</b><p>Schlage eine weitere Dateiendung vor. Bitte gib möglichst auch das genaue Receiver-Modell an.</p></div><div class="format-request-fields"><input id="request-model" type="text" placeholder="Receiver-Modell (z. B. Modellbezeichnung)"><input id="request-extension" type="text" placeholder="Dateiendung (z. B. .bin)"><button class="primary" data-action="request-format">Dateiendung vorschlagen</button></div></div></section>`}
         ${channels.length?`<div class="tabletop"><div><h1>Sender</h1><p>${rows.length} von ${channels.length} Einträgen</p></div><input id="search" placeholder="⌕  Sender suchen …" value="${escapeHtml(query)}"><select id="sort"><option value="">Sortieren …</option><option value="name">Name A–Z</option><option value="number">Sendernummer</option><option value="frequency">Frequenz</option></select></div>
         <div class="tablewrap"><table><thead><tr><th class="poshead">Neue<br>Pos. <span class="sortmark">⌄</span></th><th>Sendername</th>${displayFields.map(f=>`<th>${escapeHtml(f.label)}</th>`).join("")}</tr></thead><tbody>${rows.map(c=>`<tr data-id="${c.id}" draggable="true" class="${activeRowId===c.id?"row-selected":""}" title="Klick markieren · Strg-Klick Mehrfachauswahl · Doppelklick bearbeiten · Ziehen sortieren"><td class="poscell">${c.number}</td><td class="channelname"><span>${escapeHtml(c.name)}</span></td>${displayFields.map(f=>{const key=f.keys[0];const value=f.keys.map(k=>valueFor(c,k)).find(v=>v!=="")||"";if(["Lock","Skip","Hide","CA"].includes(key)){const checked=value==="1"||String(value).toLowerCase()==="true"||String(value).toLowerCase()==="yes";return `<td class="flagcell"><input type="checkbox" data-flag="${key}" data-channel="${c.id}" aria-label="${escapeHtml(f.label)}" ${checked?"checked":""}></td>`;}return `<td>${escapeHtml(value)}</td>`;}).join("")}</tr>`).join("")}</tbody></table></div>`:""}
       </section>
@@ -280,6 +280,7 @@ async function updateApp(){
 }
 
 function action(a:string){
+  if(a==="request-format"){const model=app.querySelector<HTMLInputElement>("#request-model")?.value.trim()||"Nicht angegeben";const ext=app.querySelector<HTMLInputElement>("#request-extension")?.value.trim()||"";if(!ext){alert("Bitte gib die gewünschte Dateiendung an.");return;}const normalized=ext.startsWith(".")?ext:"."+ext;const title="Unterstützung für "+selectedBrand+" "+normalized+" anfragen";const body="Receiver-Marke: "+selectedBrand+"\nReceiver-Modell: "+model+"\nGewünschte Dateiendung: "+normalized+"\n\nBitte prüft, ob dieses Format in Kanalwerk unterstützt werden kann.";const url="https://github.com/aaronguilapps-lab/Kanalwerk-NEUNEU/issues/new?title="+encodeURIComponent(title)+"&body="+encodeURIComponent(body);window.open(url,"_blank","noopener,noreferrer");return;}
   if(a==="open"){app.querySelector<HTMLInputElement>("#fileinput")?.click();return;}
   if(a==="add"){snapshot();channels.push({id:uid(),number:channels.length+1,name:"Neuer Sender",type:"TV",provider:"",group:"",frequency:"",source:"",extras:{}});render();edit(channels[channels.length-1].id);return;}
   if(a==="delete"){if(!selected.size)return;snapshot();channels=channels.filter(c=>!selected.has(c.id));selected.clear();channels.forEach((c,i)=>c.number=i+1);render();return;}
