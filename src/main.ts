@@ -359,12 +359,36 @@ async function adminTicketsDialog(){
       const auth=await supabaseFetch("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email:String(fd.get("email")),password:String(fd.get("password"))})});
       adminAccessToken=auth.access_token;
       const tickets=await supabaseFetch("/rest/v1/support_tickets?select=id,created_at,name,email,category,subject,message,status&order=created_at.desc");
-      host.innerHTML="<h3>Support-Tickets ("+tickets.length+")</h3>"+(tickets.length?tickets.map((t:any)=>'<article class="ticket-card" data-admin-ticket="'+escapeHtml(t.id)+'"><b>'+escapeHtml(t.subject)+'</b><p>'+escapeHtml(t.category)+' · '+escapeHtml(t.name)+' · '+escapeHtml(t.email)+'</p><p>'+escapeHtml(t.message)+'</p><label>Status<select data-ticket-status="'+escapeHtml(t.id)+'"><option '+(t.status==="Offen"?"selected":"") +'>Offen</option><option '+(t.status==="In Bearbeitung"?"selected":"") +'>In Bearbeitung</option><option '+(t.status==="Erledigt"?"selected":"") +'>Erledigt</option></select></label><small>'+new Date(t.created_at).toLocaleString("de-DE")+'</small><div class="admin-thread" data-thread-for="'+escapeHtml(t.id)+'">Nachrichten werden geladen …</div><form data-admin-reply="'+escapeHtml(t.id)+'"><label>Antwort vom Support<textarea name="message" required maxlength="5000" rows="3"></textarea></label><button class="primary" type="submit">Antwort senden</button></form></article>').join(""):"<p>Keine Tickets vorhanden.</p>");
+      host.innerHTML='<h3>Support-Tickets (' + tickets.length + ')</h3><div class="ticket-tools"><input id="ticket-search" type="search" placeholder="Tickets suchen: Betreff, Name, E-Mail …"><select id="ticket-filter"><option value="">Alle Status</option><option>Offen</option><option>In Bearbeitung</option><option>Erledigt</option></select></div>'+(tickets.length?tickets.map((t:any)=>'<article class="ticket-card" data-admin-ticket="'+escapeHtml(t.id)+'"><b>'+escapeHtml(t.subject)+'</b><p>'+escapeHtml(t.category)+' · '+escapeHtml(t.name)+' · '+escapeHtml(t.email)+'</p><p>'+escapeHtml(t.message)+'</p><label>Status<select data-ticket-status="'+escapeHtml(t.id)+'"><option '+(t.status==="Offen"?"selected":"") +'>Offen</option><option '+(t.status==="In Bearbeitung"?"selected":"") +'>In Bearbeitung</option><option '+(t.status==="Erledigt"?"selected":"") +'>Erledigt</option></select></label><small>'+new Date(t.created_at).toLocaleString("de-DE")+'</small><div class="admin-thread" data-thread-for="'+escapeHtml(t.id)+'">Nachrichten werden geladen …</div><form data-admin-reply="'+escapeHtml(t.id)+'"><label>Antwort vom Support<textarea name="message" required maxlength="5000" rows="3"></textarea></label><button class="primary" type="submit">Antwort senden</button></form><button type="button" class="ticket-delete" data-ticket-delete="'+escapeHtml(t.id)+'">Ticket endgültig löschen</button></article>').join(""):"<p>Keine Tickets vorhanden.</p>");
       for(const t of tickets){
         const thread=host.querySelector<HTMLElement>('[data-thread-for="'+CSS.escape(t.id)+'"]');
         try{const messages=await supabaseFetch("/rest/v1/support_ticket_messages?ticket_id=eq."+encodeURIComponent(t.id)+"&select=id,sender,message,created_at&order=created_at.asc");if(thread)thread.innerHTML=(messages||[]).map((m:any)=>'<div class="ticket-message"><b>'+escapeHtml(m.sender)+'</b><small>'+new Date(m.created_at).toLocaleString("de-DE")+'</small><p>'+escapeHtml(m.message)+'</p></div>').join("")||"<p>Noch keine Antworten.</p>";}
         catch{if(thread)thread.textContent="Nachrichten konnten nicht geladen werden.";}
       }
+      const applyTicketFilters=()=>{
+        const term=(host.querySelector<HTMLInputElement>("#ticket-search")?.value||"").toLocaleLowerCase("de-DE");
+        const status=host.querySelector<HTMLSelectElement>("#ticket-filter")?.value||"";
+        host.querySelectorAll<HTMLElement>("[data-admin-ticket]").forEach(card=>{
+          const text=(card.textContent||"").toLocaleLowerCase("de-DE");
+          const select=card.querySelector<HTMLSelectElement>("[data-ticket-status]");
+          card.hidden=!(text.includes(term)&&(!status||select?.value===status));
+        });
+      };
+      host.querySelector<HTMLInputElement>("#ticket-search")?.addEventListener("input",applyTicketFilters);
+      host.querySelector<HTMLSelectElement>("#ticket-filter")?.addEventListener("change",applyTicketFilters);
+      host.querySelectorAll<HTMLButtonElement>("[data-ticket-delete]").forEach(button=>button.addEventListener("click",async()=>{
+        const ticketId=button.dataset.ticketDelete!;
+        const card=button.closest<HTMLElement>("[data-admin-ticket]");
+        const subject=card?.querySelector("b")?.textContent||"dieses Ticket";
+        if(!confirm('Soll "'+subject+'" wirklich endgültig gelöscht werden? Auch alle zugehörigen Chatnachrichten werden gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.'))return;
+        button.disabled=true;
+        try{
+          await supabaseFetch("/rest/v1/support_tickets?id=eq."+encodeURIComponent(ticketId),{method:"DELETE",headers:{"Prefer":"return=minimal"}});
+          card?.remove();
+          const heading=host.querySelector("h3");
+          if(heading){const count=host.querySelectorAll("[data-admin-ticket]").length;heading.textContent="Support-Tickets ("+count+")";}
+        }catch(err){alert("Ticket konnte nicht gelöscht werden. Prüfe die DELETE-Berechtigung in Supabase.");button.disabled=false;console.error(err);}
+      }));
       host.querySelectorAll<HTMLSelectElement>("[data-ticket-status]").forEach(sel=>sel.addEventListener("change",async()=>{try{await supabaseFetch("/rest/v1/support_tickets?id=eq."+encodeURIComponent(sel.dataset.ticketStatus!),{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({status:sel.value})});}catch{alert("Status konnte nicht gespeichert werden.");}}));
       host.querySelectorAll<HTMLFormElement>("[data-admin-reply]").forEach(reply=>reply.addEventListener("submit",async e=>{
         e.preventDefault();const ticketId=reply.dataset.adminReply!,button=reply.querySelector<HTMLButtonElement>("button")!;button.disabled=true;
