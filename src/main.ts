@@ -169,7 +169,7 @@ function render() {
       <div class="menu-group"><button data-menu="bearbeiten">Bearbeiten ▾</button><div class="menu-dropdown" data-menu-panel="bearbeiten"><button data-action="undo">Rückgängig</button><button data-action="multi">Mehrere Sender bearbeiten</button><button data-action="favorite">Favoriten umschalten</button><button data-action="pid">PID-Prüfung</button><button data-action="duplicates">Doppelte Sender erkennen</button></div></div>
       <div class="menu-group"><button data-menu="ansicht">Ansicht ▾</button><div class="menu-dropdown" data-menu-panel="ansicht"><button data-action="dark">Dunkelmodus umschalten</button><button data-action="columns">Spalten ein-/ausblenden</button><button data-action="transponders">Transponderübersicht</button></div></div>
       <div class="menu-group"><button data-menu="sortieren">Sortieren ▾</button><div class="menu-dropdown" data-menu-panel="sortieren"><button data-sort-value="name">Name A–Z</button><button data-sort-value="number">Sendernummer</button><button data-sort-value="frequency">Frequenz</button></div></div>
-      <div class="menu-group"><button data-menu="hilfe">Hilfe ▾</button><div class="menu-dropdown" data-menu-panel="hilfe"><button data-action="help-formats">Unterstützte Dateiformate</button><button data-action="help-ticket">Support-Ticket erstellen</button><button data-action="admin-tickets">Admin: Tickets ansehen</button></div></div>
+      <div class="menu-group"><button data-menu="hilfe">Hilfe ▾</button><div class="menu-dropdown" data-menu-panel="hilfe"><button data-action="help-formats">Unterstützte Dateiformate</button><button data-action="help-ticket">Support-Ticket erstellen</button><button data-action="ticket-open">Ticket-Unterhaltung öffnen</button><button data-action="admin-tickets">Admin: Tickets ansehen</button></div></div>
     </nav>
     <div class="toolbar"><button class="primary" data-action="open">Datei öffnen</button><button data-action="add" ${channels.length?"":"disabled"}>＋ Sender</button><button data-action="delete" ${selected.size?"":"disabled"}>Löschen</button><button data-action="undo" ${undoStack.length?"":"disabled"}>↶ Rückgängig</button><span class="toolspacer"></span><button data-action="export" ${channels.length?"":"disabled"}>Exportieren</button><button data-action="updates">Nach Updates suchen</button><button data-action="dark">☾ Dunkelmodus</button></div>
     <main class="layout">
@@ -308,39 +308,72 @@ function makeDialog(id:string,title:string,content:string){
   d.querySelector("[data-close]")?.addEventListener("click",()=>d?.close());
   return d;
 }
+
+async function sha256Hex(value:string){
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+function newReplyToken(){
+  return [...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
 function supportTicketDialog(){
-  const d=makeDialog("support-ticket-dialog","Support-Ticket erstellen",`<p>Beschreibe dein Problem. Das Ticket wird an den privaten Kanalwerk-Support gesendet.</p><form id="support-ticket-form">
-    <label>Name<input name="name" required maxlength="100"></label>
-    <label>E-Mail<input name="email" type="email" required maxlength="200"></label>
-    <label>Kategorie<select name="category" required><option value="">Bitte auswählen</option><option>Import / Dateiformat</option><option>Sender bearbeiten</option><option>Export</option><option>Fehler / Absturz</option><option>Funktionswunsch</option><option>Sonstiges</option></select></label>
-    <label>Betreff<input name="subject" required maxlength="160"></label>
-    <label>Nachricht<textarea name="message" required maxlength="5000" rows="5"></textarea></label>
-    <button class="primary" type="submit">Ticket absenden</button><p id="ticket-result" role="status"></p></form>`);
+  const d=makeDialog("support-ticket-dialog","Support-Ticket erstellen",'<p>Beschreibe dein Problem. Nach dem Absenden erhältst du eine Ticketnummer und einen geheimen Zugangscode. Bewahre beides auf.</p><form id="support-ticket-form"><label>Name<input name="name" required maxlength="100"></label><label>E-Mail<input name="email" type="email" required maxlength="200"></label><label>Kategorie<select name="category" required><option value="">Bitte auswählen</option><option>Import / Dateiformat</option><option>Sender bearbeiten</option><option>Export</option><option>Fehler / Absturz</option><option>Funktionswunsch</option><option>Sonstiges</option></select></label><label>Betreff<input name="subject" required maxlength="160"></label><label>Nachricht<textarea name="message" required maxlength="5000" rows="5"></textarea></label><button class="primary" type="submit">Ticket absenden</button><p id="ticket-result" role="status"></p></form>');
   const form=d.querySelector<HTMLFormElement>("#support-ticket-form")!;
   form.addEventListener("submit",async e=>{
     e.preventDefault();const button=form.querySelector<HTMLButtonElement>('button[type="submit"]')!;button.disabled=true;
-    const data=new FormData(form);const result=d!.querySelector<HTMLElement>("#ticket-result")!;
+    const data=new FormData(form),result=d!.querySelector<HTMLElement>("#ticket-result")!;
     try{
-      await supabaseFetch("/rest/v1/support_tickets",{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify({name:String(data.get("name")).trim(),email:String(data.get("email")).trim(),category:String(data.get("category")),subject:String(data.get("subject")).trim(),message:String(data.get("message")).trim()})});
-      form.innerHTML='<p><strong>Dein Ticket wurde übermittelt.</strong><br>Danke! Du kannst das Fenster jetzt schließen.</p>';
+      const ticketId=crypto.randomUUID(),token=newReplyToken(),hash=await sha256Hex(token);
+      await supabaseFetch("/rest/v1/support_tickets",{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify({id:ticketId,name:String(data.get("name")).trim(),email:String(data.get("email")).trim(),category:String(data.get("category")),subject:String(data.get("subject")).trim(),message:String(data.get("message")).trim(),status:"Offen",reply_token_hash:hash})});
+      form.innerHTML='<p><strong>Dein Ticket wurde übermittelt.</strong></p><p>Ticketnummer:</p><code>'+escapeHtml(ticketId)+'</code><p>Geheimer Zugangscode (nur jetzt sichtbar):</p><code class="ticket-secret">'+escapeHtml(token)+'</code><p><strong>Speichere beide Angaben sicher.</strong> Ohne den Zugangscode kannst du die Unterhaltung später nicht öffnen.</p><button type="button" class="primary" id="copy-ticket-access">Zugangsdaten kopieren</button>';
+      form.querySelector("#copy-ticket-access")?.addEventListener("click",()=>void navigator.clipboard.writeText("Ticketnummer: "+ticketId+"\nZugangscode: "+token));
     }catch(err){result.textContent="Senden fehlgeschlagen. Bitte später erneut versuchen.";button.disabled=false;console.error(err);}
   });
   d.showModal();
 }
+async function loadUserTicketThread(host:HTMLElement,ticketId:string,token:string){
+  host.textContent="Unterhaltung wird geladen …";
+  try{
+    const rows=await supabaseFetch("/rest/v1/rpc/get_support_ticket_messages",{method:"POST",body:JSON.stringify({p_ticket_id:ticketId,p_reply_token:token})});
+    host.innerHTML=(rows||[]).map((m:any)=>'<div class="ticket-message"><b>'+escapeHtml(m.sender)+'</b><small>'+new Date(m.created_at).toLocaleString("de-DE")+'</small><p>'+escapeHtml(m.message)+'</p></div>').join("")||"<p>Noch keine Antworten vorhanden.</p>";
+    host.insertAdjacentHTML("beforeend",'<form id="user-ticket-reply"><label>Deine Antwort<textarea name="message" required maxlength="5000" rows="4"></textarea></label><button class="primary" type="submit">Antwort senden</button></form>');
+    host.querySelector<HTMLFormElement>("#user-ticket-reply")?.addEventListener("submit",async e=>{
+      e.preventDefault();const form=e.currentTarget as HTMLFormElement,button=form.querySelector<HTMLButtonElement>("button")!;button.disabled=true;
+      try{await supabaseFetch("/rest/v1/rpc/send_support_ticket_message",{method:"POST",body:JSON.stringify({p_ticket_id:ticketId,p_reply_token:token,p_message:String(new FormData(form).get("message")||"").trim()})});await loadUserTicketThread(host,ticketId,token);}
+      catch(err){alert("Antwort fehlgeschlagen. Prüfe Ticketnummer und Zugangscode.");button.disabled=false;console.error(err);}
+    });
+  }catch(err){host.textContent="Ticket nicht gefunden oder Zugangscode ungültig.";console.error(err);}
+}
+function openUserTicketDialog(){
+  const d=makeDialog("open-user-ticket-dialog","Ticket-Unterhaltung öffnen",'<form id="open-user-ticket-form"><label>Ticketnummer<input name="ticket" required></label><label>Geheimer Zugangscode<input name="token" required autocomplete="off"></label><button class="primary" type="submit">Unterhaltung öffnen</button></form><div id="user-ticket-thread"></div>');
+  d.querySelector<HTMLFormElement>("#open-user-ticket-form")!.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget as HTMLFormElement);await loadUserTicketThread(d!.querySelector<HTMLElement>("#user-ticket-thread")!,String(fd.get("ticket")).trim(),String(fd.get("token")).trim());});
+  d.showModal();
+}
 async function adminTicketsDialog(){
-  const d=makeDialog("admin-tickets-dialog","Kanalwerk – Admin-Login",`<form id="admin-login-form"><label>Admin-E-Mail<input name="email" type="email" required autocomplete="username"></label><label>Passwort<input name="password" type="password" required autocomplete="current-password"></label><button class="primary" type="submit">Anmelden</button></form><div id="admin-ticket-list"></div>`);
+  const d=makeDialog("admin-tickets-dialog","Kanalwerk – Admin-Login",'<form id="admin-login-form"><label>Admin-E-Mail<input name="email" type="email" required autocomplete="username"></label><label>Passwort<input name="password" type="password" required autocomplete="current-password"></label><button class="primary" type="submit">Anmelden</button></form><div id="admin-ticket-list"></div>');
   d.style.width="min(760px,calc(100% - 28px))";
   const form=d.querySelector<HTMLFormElement>("#admin-login-form")!;
   form.addEventListener("submit",async e=>{
-    e.preventDefault();const fd=new FormData(form);const host=d!.querySelector<HTMLElement>("#admin-ticket-list")!;host.textContent="Anmeldung läuft …";
+    e.preventDefault();const fd=new FormData(form),host=d!.querySelector<HTMLElement>("#admin-ticket-list")!;host.textContent="Anmeldung läuft …";
     try{
       const auth=await supabaseFetch("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email:String(fd.get("email")),password:String(fd.get("password"))})});
       adminAccessToken=auth.access_token;
       const tickets=await supabaseFetch("/rest/v1/support_tickets?select=id,created_at,name,email,category,subject,message,status&order=created_at.desc");
-      host.innerHTML="<h3>Support-Tickets ("+tickets.length+")</h3>"+(tickets.length?tickets.map((t:any)=>`<article class="ticket-card"><b>${escapeHtml(t.subject)}</b><p>${escapeHtml(t.category)} · ${escapeHtml(t.name)} · ${escapeHtml(t.email)}</p><p>${escapeHtml(t.message)}</p><label>Status<select data-ticket-status="${escapeHtml(t.id)}"><option ${t.status==="Offen"?"selected":""}>Offen</option><option ${t.status==="In Bearbeitung"?"selected":""}>In Bearbeitung</option><option ${t.status==="Erledigt"?"selected":""}>Erledigt</option></select></label><small>${new Date(t.created_at).toLocaleString("de-DE")}</small></article>`).join(""):"<p>Keine Tickets vorhanden.</p>");
+      host.innerHTML="<h3>Support-Tickets ("+tickets.length+")</h3>"+(tickets.length?tickets.map((t:any)=>'<article class="ticket-card" data-admin-ticket="'+escapeHtml(t.id)+'"><b>'+escapeHtml(t.subject)+'</b><p>'+escapeHtml(t.category)+' · '+escapeHtml(t.name)+' · '+escapeHtml(t.email)+'</p><p>'+escapeHtml(t.message)+'</p><label>Status<select data-ticket-status="'+escapeHtml(t.id)+'"><option '+(t.status==="Offen"?"selected":"") +'>Offen</option><option '+(t.status==="In Bearbeitung"?"selected":"") +'>In Bearbeitung</option><option '+(t.status==="Erledigt"?"selected":"") +'>Erledigt</option></select></label><small>'+new Date(t.created_at).toLocaleString("de-DE")+'</small><div class="admin-thread" data-thread-for="'+escapeHtml(t.id)+'">Nachrichten werden geladen …</div><form data-admin-reply="'+escapeHtml(t.id)+'"><label>Antwort vom Support<textarea name="message" required maxlength="5000" rows="3"></textarea></label><button class="primary" type="submit">Antwort senden</button></form></article>').join(""):"<p>Keine Tickets vorhanden.</p>");
+      for(const t of tickets){
+        const thread=host.querySelector<HTMLElement>('[data-thread-for="'+CSS.escape(t.id)+'"]');
+        try{const messages=await supabaseFetch("/rest/v1/support_ticket_messages?ticket_id=eq."+encodeURIComponent(t.id)+"&select=id,sender,message,created_at&order=created_at.asc");if(thread)thread.innerHTML=(messages||[]).map((m:any)=>'<div class="ticket-message"><b>'+escapeHtml(m.sender)+'</b><small>'+new Date(m.created_at).toLocaleString("de-DE")+'</small><p>'+escapeHtml(m.message)+'</p></div>').join("")||"<p>Noch keine Antworten.</p>";}
+        catch{if(thread)thread.textContent="Nachrichten konnten nicht geladen werden.";}
+      }
       host.querySelectorAll<HTMLSelectElement>("[data-ticket-status]").forEach(sel=>sel.addEventListener("change",async()=>{try{await supabaseFetch("/rest/v1/support_tickets?id=eq."+encodeURIComponent(sel.dataset.ticketStatus!),{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({status:sel.value})});}catch{alert("Status konnte nicht gespeichert werden.");}}));
+      host.querySelectorAll<HTMLFormElement>("[data-admin-reply]").forEach(reply=>reply.addEventListener("submit",async e=>{
+        e.preventDefault();const ticketId=reply.dataset.adminReply!,button=reply.querySelector<HTMLButtonElement>("button")!;button.disabled=true;
+        try{await supabaseFetch("/rest/v1/support_ticket_messages",{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify({ticket_id:ticketId,sender:"Support",message:String(new FormData(reply).get("message")||"").trim()})});const messages=await supabaseFetch("/rest/v1/support_ticket_messages?ticket_id=eq."+encodeURIComponent(ticketId)+"&select=id,sender,message,created_at&order=created_at.asc");const thread=host.querySelector<HTMLElement>('[data-thread-for="'+CSS.escape(ticketId)+'"]');if(thread)thread.innerHTML=messages.map((m:any)=>'<div class="ticket-message"><b>'+escapeHtml(m.sender)+'</b><small>'+new Date(m.created_at).toLocaleString("de-DE")+'</small><p>'+escapeHtml(m.message)+'</p></div>').join("");reply.reset();}
+        catch(err){alert("Antwort konnte nicht gespeichert werden. Prüfe die Nachrichten-Berechtigungen.");console.error(err);}
+        finally{button.disabled=false;}
+      }));
       form.hidden=true;
-    }catch(err){host.textContent="Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort sowie die Admin-Berechtigung." ;adminAccessToken="";console.error(err);}
+    }catch(err){host.textContent="Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort sowie die Admin-Berechtigung.";adminAccessToken="";console.error(err);}
   });
   d.showModal();
 }
@@ -358,6 +391,7 @@ function action(a:string){
   if(a==="restore"){restoreBackup();return;}
   if(a==="help-formats"){alert("Importierbar: CHL (.chl), M3U (.m3u/.m3u8), CSV/TSV (.csv/.tsv) sowie VDR-Kanallisten (.conf, Erkennung über den Dateiinhalt). Receiver-Backups wie .sdx, .db, .bin und .rs232 sind noch nicht importierbar.");return;}
   if(a==="help-ticket"){supportTicketDialog();return;}
+  if(a==="ticket-open"){openUserTicketDialog();return;}
   if(a==="admin-tickets"){adminTicketsDialog();return;}
   if(a==="help")alert("Wähle im Hilfe-Menü ein Thema oder erstelle ein Support-Ticket."); 
 }
