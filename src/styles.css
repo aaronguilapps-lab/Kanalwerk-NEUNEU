@@ -33,3 +33,23 @@ body.dark-mode{background:#151a22;color:#e5eaf0}body.dark-mode .titlebar,body.da
 .format-request{margin-top:14px;padding-top:14px;border-top:1px solid #e7ebef;display:flex;align-items:center;justify-content:space-between;gap:16px}.format-request>div:first-child{max-width:310px}.format-request-fields{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}.format-request-fields input{min-width:145px;max-width:190px}.format-request-fields button{border:1px solid #1769aa;border-radius:6px;padding:9px 12px;cursor:pointer}
 body.dark-mode .format-panel{background:#202833;border-color:#3a4654}body.dark-mode .format-panel h2,body.dark-mode .format-panel-grid>div>b,body.dark-mode .format-request b{color:#e5eaf0}body.dark-mode .format-panel p{color:#b4c0ce}body.dark-mode .format-panel small{color:#9aa8b8}body.dark-mode .format-panel-grid>div{background:#293442;border-color:#465466}body.dark-mode .format-request{border-color:#3a4654}body.dark-mode .import-supported{background:#203c30;color:#a9dfba;border-color:#365b45}
 @media(max-width:720px){.format-panel{padding:15px;margin:14px 0}.format-panel-grid{grid-template-columns:1fr}.format-request{align-items:stretch;flex-direction:column}.format-request-fields{justify-content:stretch}.format-request-fields input{min-width:0;max-width:none;flex:1 1 100%}.format-request-fields button{width:100%}}
+
+/* Dropdown-Menüs und Support-Ticket-Bereich */
+.menubar{position:relative;z-index:20;overflow:visible}
+.menu-group{position:relative;height:100%;display:flex;align-items:center}
+.menu-group>[data-menu]{height:32px}
+.menu-dropdown{display:none;position:absolute;top:calc(100% - 1px);left:0;min-width:225px;padding:5px;background:#fff;border:1px solid #d7dfe7;border-radius:7px;box-shadow:0 10px 28px #17283b25;z-index:50}
+.menu-dropdown.open{display:flex;flex-direction:column}
+.menu-dropdown button{border:0;background:transparent;text-align:left;padding:9px 11px;border-radius:4px;font:inherit;font-size:13px;color:#354252;cursor:pointer;white-space:nowrap}
+.menu-dropdown button:hover{background:#edf4fa}
+dialog form>label{display:block;margin:10px 0;color:#657282;font-size:12px}
+dialog form>label input,dialog form>label select,dialog form>label textarea{display:block;width:100%;margin-top:5px}
+dialog textarea{font:13px "Segoe UI",Arial,sans-serif;resize:vertical}
+.ticket-card{border:1px solid #dfe5eb;border-radius:7px;padding:12px;margin:10px 0}
+.ticket-card p{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ticket-card small{color:#8793a0}
+.ticket-card select{margin-top:5px}
+body.dark-mode .menu-dropdown{background:#293442;border-color:#465466}
+body.dark-mode .menu-dropdown button{color:#e5eaf0}
+body.dark-mode .menu-dropdown button:hover{background:#35485d}
+body.dark-mode .ticket-card{border-color:#465466}
