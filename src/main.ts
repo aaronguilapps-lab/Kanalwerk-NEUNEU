@@ -164,7 +164,13 @@ function render() {
   const fieldInput=(section:string,key:string,value:any)=>{const complex=value!==null&&typeof value==="object",type=typeof value==="boolean"?"checkbox":typeof value==="number"?"number":"text",shown=complex?JSON.stringify(value,null,2):String(value??"");return `<label class="editfield">${escapeHtml(fieldLabel(key))}<input data-record="${section}" data-key="${escapeHtml(key)}" data-kind="${complex?"json":type}" type="${type==="checkbox"?"checkbox":type==="number"?"number":"text"}" ${type==="checkbox"?(value?"checked":""):`value="${escapeHtml(shown)}"`} ${complex?'class="jsonfield"':""} /></label>`;};
   app.innerHTML=`
     <header class="titlebar"><div class="brand"><img class="brandmark" src="./kanalwerk-mark.svg" alt="" /><div><strong>Kanalwerk</strong><small>Senderlisten-Editor</small></div></div><div class="window-actions">● ● ●</div></header>
-    <nav class="menubar"><button data-action="open">Datei</button><button data-action="undo">Bearbeiten</button><button data-action="view">Ansicht</button><button data-action="sort">Sortieren</button><button data-action="help">Hilfe</button></nav>
+    <nav class="menubar">
+      <div class="menu-group"><button data-menu="datei">Datei ▾</button><div class="menu-dropdown" data-menu-panel="datei"><button data-action="open">Datei öffnen …</button><button data-action="export">Senderliste exportieren</button><button data-action="restore">Sicherung wiederherstellen</button></div></div>
+      <div class="menu-group"><button data-menu="bearbeiten">Bearbeiten ▾</button><div class="menu-dropdown" data-menu-panel="bearbeiten"><button data-action="undo">Rückgängig</button><button data-action="multi">Mehrere Sender bearbeiten</button><button data-action="favorite">Favoriten umschalten</button><button data-action="pid">PID-Prüfung</button><button data-action="duplicates">Doppelte Sender erkennen</button></div></div>
+      <div class="menu-group"><button data-menu="ansicht">Ansicht ▾</button><div class="menu-dropdown" data-menu-panel="ansicht"><button data-action="dark">Dunkelmodus umschalten</button><button data-action="columns">Spalten ein-/ausblenden</button><button data-action="transponders">Transponderübersicht</button></div></div>
+      <div class="menu-group"><button data-menu="sortieren">Sortieren ▾</button><div class="menu-dropdown" data-menu-panel="sortieren"><button data-sort-value="name">Name A–Z</button><button data-sort-value="number">Sendernummer</button><button data-sort-value="frequency">Frequenz</button></div></div>
+      <div class="menu-group"><button data-menu="hilfe">Hilfe ▾</button><div class="menu-dropdown" data-menu-panel="hilfe"><button data-action="help-formats">Unterstützte Dateiformate</button><button data-action="help-ticket">Support-Ticket erstellen</button><button data-action="admin-tickets">Admin: Tickets ansehen</button></div></div>
+    </nav>
     <div class="toolbar"><button class="primary" data-action="open">Datei öffnen</button><button data-action="add" ${channels.length?"":"disabled"}>＋ Sender</button><button data-action="delete" ${selected.size?"":"disabled"}>Löschen</button><button data-action="undo" ${undoStack.length?"":"disabled"}>↶ Rückgängig</button><span class="toolspacer"></span><button data-action="export" ${channels.length?"":"disabled"}>Exportieren</button><button data-action="updates">Nach Updates suchen</button><button data-action="dark">☾ Dunkelmodus</button></div>
     <main class="layout">
       <aside class="sidebar"><div class="sidehead">RECEIVER-MARKE</div><select class="brandselect" id="brandselect" aria-label="Receiver-Marke">${Object.keys(brandFormats).map(brand=>`<option value="${brand}" ${selectedBrand===brand?"selected":""}>${brand}</option>`).join("")}</select><div class="brandformats"><b>${selectedBrand} – typische Formate</b><p>${brandFormats[selectedBrand].map(x=>escapeHtml(x)).join(" · ")}</p><small>Je nach Modell und Firmware unterschiedlich. Die Anzeige bedeutet nicht, dass jedes Format bereits importierbar ist.</small></div><div class="lastupdated"><span>Letzte Aktualisierung</span><b id="appupdated">${escapeHtml(appLastUpdated)}</b></div><div class="sidehead">KANALLISTE</div><button class="sideitem ${filter==="Alle"?"active":""}" data-filter="Alle">▦ Alle Sender <b>${channels.length}</b></button><button class="sideitem ${filter==="TV"?"active":""}" data-filter="TV">▣ TV <b>${channels.filter(c=>c.type==="TV").length}</b></button><button class="sideitem ${filter==="Radio"?"active":""}" data-filter="Radio">♫ Radio <b>${channels.filter(c=>c.type==="Radio").length}</b></button><button class="sideitem ${filter==="Favoriten"?"active":""}" data-filter="Favoriten">☆ Favoriten <b>${favorites.size}</b></button><div class="sidefoot">${fileName?escapeHtml(fileName):"Keine Datei geladen"}<br><small>${channels.length} Sender erkannt</small></div></aside>
@@ -181,7 +187,9 @@ function render() {
   `;
   app.querySelector<HTMLSelectElement>("#brandselect")?.addEventListener("change",e=>{selectedBrand=(e.target as HTMLSelectElement).value;render();});
   app.querySelector<HTMLSelectElement>("#fileformat")?.addEventListener("change",e=>{selectedFormat=(e.target as HTMLSelectElement).value;});
-  app.querySelectorAll<HTMLElement>("[data-action]").forEach(b=>b.addEventListener("click",()=>action(b.dataset.action!)));
+  app.querySelectorAll<HTMLElement>("[data-action]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".menu-dropdown.open").forEach(x=>x.classList.remove("open"));action(b.dataset.action!);}));
+  app.querySelectorAll<HTMLElement>("[data-menu]").forEach(b=>b.addEventListener("click",()=>{const name=b.dataset.menu!;const panel=app.querySelector<HTMLElement>(`[data-menu-panel="${name}"]`);const was=panel?.classList.contains("open");app.querySelectorAll(".menu-dropdown.open").forEach(x=>x.classList.remove("open"));if(!was)panel?.classList.add("open");}));
+  app.querySelectorAll<HTMLElement>("[data-sort-value]").forEach(b=>b.addEventListener("click",()=>{const sel=app.querySelector<HTMLSelectElement>("#sort");if(sel){sel.value=b.dataset.sortValue!;sel.dispatchEvent(new Event("change"));}document.querySelectorAll(".menu-dropdown.open").forEach(x=>x.classList.remove("open"));}));
   app.querySelectorAll<HTMLElement>("[data-filter]").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.filter as typeof filter;render();}));
   app.querySelectorAll<HTMLInputElement>("[data-select]").forEach(b=>b.addEventListener("change",()=>{b.checked?selected.add(b.dataset.select!):selected.delete(b.dataset.select!);render();}));
   app.querySelector<HTMLInputElement>("#selectall")?.addEventListener("change",e=>{const on=(e.target as HTMLInputElement).checked;rows.forEach(c=>on?selected.add(c.id):selected.delete(c.id));render();});
@@ -278,6 +286,65 @@ async function updateApp(){
 
 }
 
+
+const SUPABASE_URL="https://iunmaxzfdaqozgqnjkxu.supabase.co";
+const SUPABASE_KEY="sb_publishable_QOiE54-QVuGSz2h22xRhIQ_ilHX_2Rz";
+let adminAccessToken="";
+async function supabaseFetch(path:string,options:RequestInit={}){
+  const headers=new Headers(options.headers||{});
+  headers.set("apikey",SUPABASE_KEY);
+  headers.set("Content-Type","application/json");
+  if(adminAccessToken)headers.set("Authorization","Bearer "+adminAccessToken);
+  else headers.set("Authorization","Bearer "+SUPABASE_KEY);
+  const response=await fetch(SUPABASE_URL+path,{...options,headers});
+  const body=await response.text();
+  if(!response.ok)throw new Error(body||("Supabase-Fehler "+response.status));
+  return body?JSON.parse(body):null;
+}
+function makeDialog(id:string,title:string,content:string){
+  let d=document.getElementById(id) as HTMLDialogElement|null;
+  if(!d){d=document.createElement("dialog");d.id=id;document.body.appendChild(d);}
+  d.innerHTML=`<h2>${title}</h2>${content}<div class="dialogactions"><button type="button" data-close>Schließen</button></div>`;
+  d.querySelector("[data-close]")?.addEventListener("click",()=>d?.close());
+  return d;
+}
+function supportTicketDialog(){
+  const d=makeDialog("support-ticket-dialog","Support-Ticket erstellen",`<p>Beschreibe dein Problem. Das Ticket wird an den privaten Kanalwerk-Support gesendet.</p><form id="support-ticket-form">
+    <label>Name<input name="name" required maxlength="100"></label>
+    <label>E-Mail<input name="email" type="email" required maxlength="200"></label>
+    <label>Kategorie<select name="category" required><option value="">Bitte auswählen</option><option>Import / Dateiformat</option><option>Sender bearbeiten</option><option>Export</option><option>Fehler / Absturz</option><option>Funktionswunsch</option><option>Sonstiges</option></select></label>
+    <label>Betreff<input name="subject" required maxlength="160"></label>
+    <label>Nachricht<textarea name="message" required maxlength="5000" rows="5"></textarea></label>
+    <button class="primary" type="submit">Ticket absenden</button><p id="ticket-result" role="status"></p></form>`);
+  const form=d.querySelector<HTMLFormElement>("#support-ticket-form")!;
+  form.addEventListener("submit",async e=>{
+    e.preventDefault();const button=form.querySelector<HTMLButtonElement>('button[type="submit"]')!;button.disabled=true;
+    const data=new FormData(form);const result=d!.querySelector<HTMLElement>("#ticket-result")!;
+    try{
+      await supabaseFetch("/rest/v1/support_tickets",{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify({name:String(data.get("name")).trim(),email:String(data.get("email")).trim(),category:String(data.get("category")),subject:String(data.get("subject")).trim(),message:String(data.get("message")).trim()})});
+      form.innerHTML='<p><strong>Dein Ticket wurde übermittelt.</strong><br>Danke! Du kannst das Fenster jetzt schließen.</p>';
+    }catch(err){result.textContent="Senden fehlgeschlagen. Bitte später erneut versuchen.";button.disabled=false;console.error(err);}
+  });
+  d.showModal();
+}
+async function adminTicketsDialog(){
+  const d=makeDialog("admin-tickets-dialog","Kanalwerk – Admin-Login",`<form id="admin-login-form"><label>Admin-E-Mail<input name="email" type="email" required autocomplete="username"></label><label>Passwort<input name="password" type="password" required autocomplete="current-password"></label><button class="primary" type="submit">Anmelden</button></form><div id="admin-ticket-list"></div>`);
+  d.style.width="min(760px,calc(100% - 28px))";
+  const form=d.querySelector<HTMLFormElement>("#admin-login-form")!;
+  form.addEventListener("submit",async e=>{
+    e.preventDefault();const fd=new FormData(form);const host=d!.querySelector<HTMLElement>("#admin-ticket-list")!;host.textContent="Anmeldung läuft …";
+    try{
+      const auth=await supabaseFetch("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email:String(fd.get("email")),password:String(fd.get("password"))})});
+      adminAccessToken=auth.access_token;
+      const tickets=await supabaseFetch("/rest/v1/support_tickets?select=id,created_at,name,email,category,subject,message,status&order=created_at.desc");
+      host.innerHTML="<h3>Support-Tickets ("+tickets.length+")</h3>"+(tickets.length?tickets.map((t:any)=>`<article class="ticket-card"><b>${escapeHtml(t.subject)}</b><p>${escapeHtml(t.category)} · ${escapeHtml(t.name)} · ${escapeHtml(t.email)}</p><p>${escapeHtml(t.message)}</p><label>Status<select data-ticket-status="${escapeHtml(t.id)}"><option ${t.status==="Offen"?"selected":""}>Offen</option><option ${t.status==="In Bearbeitung"?"selected":""}>In Bearbeitung</option><option ${t.status==="Erledigt"?"selected":""}>Erledigt</option></select></label><small>${new Date(t.created_at).toLocaleString("de-DE")}</small></article>`).join(""):"<p>Keine Tickets vorhanden.</p>");
+      host.querySelectorAll<HTMLSelectElement>("[data-ticket-status]").forEach(sel=>sel.addEventListener("change",async()=>{try{await supabaseFetch("/rest/v1/support_tickets?id=eq."+encodeURIComponent(sel.dataset.ticketStatus!),{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({status:sel.value})});}catch{alert("Status konnte nicht gespeichert werden.");}}));
+      form.hidden=true;
+    }catch(err){host.textContent="Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort sowie die Admin-Berechtigung." ;adminAccessToken="";console.error(err);}
+  });
+  d.showModal();
+}
+
 function action(a:string){
   if(a==="request-format"){const model=app.querySelector<HTMLInputElement>("#request-model")?.value.trim()||"Nicht angegeben";const ext=app.querySelector<HTMLInputElement>("#request-extension")?.value.trim()||"";if(!ext){alert("Bitte gib die gewünschte Dateiendung an.");return;}const normalized=ext.startsWith(".")?ext:"."+ext;const title="Unterstützung für "+selectedBrand+" "+normalized+" anfragen";const body="Receiver-Marke: "+selectedBrand+"\nReceiver-Modell: "+model+"\nGewünschte Dateiendung: "+normalized+"\n\nBitte prüft, ob dieses Format in Kanalwerk unterstützt werden kann.";const url="https://github.com/aaronguilapps-lab/Kanalwerk-NEUNEU/issues/new?title="+encodeURIComponent(title)+"&body="+encodeURIComponent(body);window.open(url,"_blank","noopener,noreferrer");return;}
   if(a==="open"){app.querySelector<HTMLInputElement>("#fileinput")?.click();return;}
@@ -288,7 +355,11 @@ function action(a:string){
   if(a==="export"){exportFile();return;}
   if(a==="updates"){void updateApp();return;}if(a==="favorite"){favoriteToggle();return;}if(a==="multi"){multiEdit();return;}if(a==="pid"){pidCheck();return;}if(a==="duplicates"){duplicateCheck();return;}if(a==="transponders"){transponderView();return;}if(a==="columns"){columnsDialog();return;}if(a==="dark"){darkToggle();return;}
   if(a==="sort"){app.querySelector<HTMLSelectElement>("#sort")?.focus();return;}
-  if(a==="help")alert("Kanalwerk verarbeitet derzeit CHL-Dateien (.chl) lokal im Browser."); 
+  if(a==="restore"){restoreBackup();return;}
+  if(a==="help-formats"){alert("Importierbar: CHL (.chl), M3U (.m3u/.m3u8), CSV/TSV (.csv/.tsv) sowie VDR-Kanallisten (.conf, Erkennung über den Dateiinhalt). Receiver-Backups wie .sdx, .db, .bin und .rs232 sind noch nicht importierbar.");return;}
+  if(a==="help-ticket"){supportTicketDialog();return;}
+  if(a==="admin-tickets"){adminTicketsDialog();return;}
+  if(a==="help")alert("Wähle im Hilfe-Menü ein Thema oder erstelle ein Support-Ticket."); 
 }
 function exportFile(){
   const ext=fileName.split(".").pop()?.toLowerCase()||"csv";
