@@ -201,7 +201,7 @@ function render() {
     <footer><span><i class="dot"></i> Lokal im Browser verarbeitet</span><span>${channels.length} Sender · ${fileName?escapeHtml(fileName):"Bereit"}</span></footer>
     <input id="fileinput" type="file" hidden accept=".chl,.m3u,.m3u8,.csv,.tsv,.conf"/>
     <dialog id="updatedialog"><h2 id="update-title">Kanalwerk-Update verfügbar</h2><p id="update-version"></p><div id="update-notes" class="updatenotes"></div><p id="update-progress" class="updateprogress"></p><div class="dialogactions"><button id="update-later">Später</button><button class="primary" id="update-now">Update herunterladen</button></div></dialog>
-    <dialog id="editdialog" class="editdialog"><form method="dialog" id="editform"><div class="edithead"><h2>Sender bearbeiten</h2><p>Eigenschaften einzeln bearbeiten</p></div><div class="editbody"><section class="editsection"><h3>Senderdaten</h3><div id="channel-fields" class="editgrid"></div></section><section class="editsection"><h3>Transponderdaten</h3><div id="tp-fields" class="editgrid"></div></section><section class="editsection"><h3>Satellitendaten</h3><div id="sat-fields" class="editgrid"></div></section></div><div class="dialogactions"><button type="button" id="edit-cancel">Abbrechen</button><button class="primary" type="submit" value="save">Speichern</button></div></form></dialog>
+    <dialog id="editdialog" class="editdialog"><form method="dialog" id="editform"><div class="edithead"><h2>Sender bearbeiten</h2><p>Hier werden ausschließlich die Spalten aus der Sender-Tabelle angezeigt.</p></div><div class="editbody"><section class="editsection"><div id="table-edit-fields" class="editgrid"></div></section></div><div class="dialogactions"><button type="button" id="edit-cancel">Abbrechen</button><button class="primary" type="submit" value="save">Speichern</button></div></form></dialog>
   `;
   app.querySelector<HTMLSelectElement>("#brandselect")?.addEventListener("change",e=>{selectedBrand=(e.target as HTMLSelectElement).value;render();});
   app.querySelector<HTMLSelectElement>("#fileformat")?.addEventListener("change",e=>{selectedFormat=(e.target as HTMLSelectElement).value;});
@@ -240,23 +240,77 @@ function render() {
   saveBackup();
 }
 
+
 function edit(id:string) {
-  const c=channels.find(x=>x.id===id);if(!c)return;const d=app.querySelector<HTMLDialogElement>("#editdialog")!;
-  const raw=globalRecordObject(c.extras.chlRaw||"{}"),tp=globalRecordObject(c.extras.tpRaw||"{}"),sat=globalRecordObject(c.extras.satRaw||"{}");
-  if(!Object.keys(raw).length)Object.assign(raw,{Name:c.name,Provider:c.provider,TVType:c.type,Index:c.number-1});
-  if(!Object.keys(tp).length)tp.Freq=c.frequency;if(!Object.keys(sat).length)sat.Name=c.group;
-  const draw=(obj:Record<string,any>,section:string,host:string,overrides:Record<string,any>={})=>{app.querySelector<HTMLElement>(host)!.innerHTML=Object.entries({...obj,...overrides}).map(([k,v])=>globalFieldInput(section,k,v)).join("");};
-  draw(raw,"chl","#channel-fields",{Name:c.name,Provider:c.provider,TVType:c.type,Index:c.number,AudioPID:raw.AudioPID??raw.AudioPid??raw.Audio??"" ,Lock:raw.Lock??false,Skip:raw.Skip??false,Hide:raw.Hide??false,CA:raw.CA??false});draw(tp,"tp","#tp-fields",{Freq:c.frequency});draw(sat,"sat","#sat-fields",{Name:c.group});
-  d.dataset.id=id;d.showModal();
+ const c=channels.find(x=>x.id===id);if(!c)return;
+ const d=app.querySelector<HTMLDialogElement>("#editdialog")!;
+ const raw=globalRecordObject(c.extras.chlRaw||"{}"),tp=globalRecordObject(c.extras.tpRaw||"{}"),sat=globalRecordObject(c.extras.satRaw||"{}");
+ const definitions:[string,...string[]][]=[
+  ["Kurzname","ShortName","Shortname"],["Gesperrt","Lock"],["Überspringen","Skip"],["Versteckt","Hide"],["Verschlüsselt","CA"],
+  ["Service Typ","__serviceType","VideoType","ServiceType"],["Frequenz (MHz)","TP.Freq"],["Polarität","TP.Pol"],["Satellit","SAT.Name"],
+  ["Netzwerk (ONID)","ONID","TP.ONID"],["TS ID","TSID","TP.TSID"],["Service ID","SID"],["PCR PID","PcrPID"],["Video PID","VideoPID"],
+  ["Audio PID","AudioPID","AudioPid","Audio"],["Symbolrate","TP.SR"],["Netzwerk Name","NetworkName","TP.NetworkName"],["Netzwerk Betreiber","NetworkProvider","TP.NetworkProvider"],["Anbieter","Provider"]
+ ];
+ const resolve=(keys:string[])=>{
+  if(keys[0]==="__serviceType")return {section:"chl",key:"TVType"};
+  for(const candidate of keys){const section=candidate.startsWith("TP.")?"tp":candidate.startsWith("SAT.")?"sat":"chl";const key=candidate.replace(/^(TP|SAT)\./,"");const obj=section==="tp"?tp:section==="sat"?sat:raw;if(Object.prototype.hasOwnProperty.call(obj,key))return {section,key};}
+  const candidate=keys[0];return {section:candidate.startsWith("TP.")?"tp":candidate.startsWith("SAT.")?"sat":"chl",key:candidate.replace(/^(TP|SAT)\./,"")};
+ };
+ const value=(section:string,key:string)=>{
+  if(section==="chl"&&key==="Name")return c.name;
+  if(section==="chl"&&key==="Index")return c.number;
+  if(section==="chl"&&key==="TVType")return c.type;
+  if(section==="chl"&&key==="Provider")return c.provider;
+  if(section==="tp"&&key==="Freq")return c.frequency;
+  if(section==="sat"&&key==="Name")return c.group;
+  const obj=section==="tp"?tp:section==="sat"?sat:raw;let v=obj[key];
+  if(["AudioPID","AudioPid","Audio"].includes(key)){if(Array.isArray(v)){const first=v.find((x:any)=>x?.PID!==undefined);v=first?.PID??"";}else if(v&&typeof v==="object")v=v.PID??"";}
+  return v??"";
+ };
+ const fields:{label:string;section:string;key:string;value:any}[]=[
+  {label:"Neue Pos.",section:"chl",key:"Index",value:c.number},
+  {label:"Sendername",section:"chl",key:"Name",value:c.name}
+ ];
+ definitions.filter(([label])=>!hiddenColumns.has(label)).forEach(([label,...keys])=>{const target=resolve(keys);fields.push({label,section:target.section,key:target.key,value:value(target.section,target.key)});});
+ const host=d.querySelector<HTMLElement>("#table-edit-fields")!;
+ host.innerHTML=fields.map(f=>{
+  const flag=["Lock","Skip","Hide","CA"].includes(f.key),checked=f.value==="1"||String(f.value).toLowerCase()==="true"||String(f.value).toLowerCase()==="yes";
+  return '<label class="editfield '+(flag?"editcheck":"")+'">'+escapeHtml(f.label)+'<input data-edit-section="'+f.section+'" data-edit-key="'+escapeHtml(f.key)+'" type="'+(flag?"checkbox":f.key==="Index"?"number":"text")+'" '+(flag?(checked?"checked":""):'value="'+escapeHtml(String(f.value??""))+'"')+' /></label>';
+ }).join("");
+ d.dataset.id=id;d.showModal();
 }
 function saveEdit(){
-  const d=app.querySelector<HTMLDialogElement>("#editdialog")!,c=channels.find(x=>x.id===d.dataset.id);if(!c)return;
-  const raw=globalRecordObject(c.extras.chlRaw||"{}"),tp=globalRecordObject(c.extras.tpRaw||"{}"),sat=globalRecordObject(c.extras.satRaw||"{}"),objects:Record<string,Record<string,any>>={chl:raw,tp,sat};
-  try{d.querySelectorAll<HTMLInputElement>("[data-record][data-key]").forEach(input=>{const obj=objects[input.dataset.record!]!,key=input.dataset.key!,kind=input.dataset.kind!;if(kind==="checkbox")obj[key]=input.checked;else if(kind==="number")obj[key]=input.value===""?0:Number(input.value);else if(kind==="json")obj[key]=JSON.parse(input.value);else obj[key]=input.value;});}catch{uiAlert("Ein Feld enthält kein gültiges JSON.");return;}
-  snapshot();c.name=String(raw.Name??c.name);c.number=Number(raw.Index??c.number);raw.Index=c.number-1;c.type=/radio/i.test(String(raw.TVType??c.type))?"Radio":"TV";c.provider=String(raw.Provider??c.provider);c.frequency=String(tp.Freq??c.frequency);c.group=String(sat.Name??c.group);
-  if(c.extras.chlRaw)c.extras.chlRaw=JSON.stringify(raw);if(c.extras.tpRaw)c.extras.tpRaw=JSON.stringify(tp);if(c.extras.satRaw)c.extras.satRaw=JSON.stringify(sat);
-  const ti=c.extras.tpIndex,si=c.extras.satIndex;channels.forEach(o=>{if(ti!==undefined&&o.extras.tpIndex===ti)o.extras.tpRaw=JSON.stringify(tp);if(si!==undefined&&o.extras.satIndex===si)o.extras.satRaw=JSON.stringify(sat);});
-  d.close();render();
+ const d=app.querySelector<HTMLDialogElement>("#editdialog")!,c=channels.find(x=>x.id===d.dataset.id);if(!c)return;
+ const raw=globalRecordObject(c.extras.chlRaw||"{}"),tp=globalRecordObject(c.extras.tpRaw||"{}"),sat=globalRecordObject(c.extras.satRaw||"{}");
+ const objects:Record<string,Record<string,any>>={chl:raw,tp,sat};
+ d.querySelectorAll<HTMLInputElement>("[data-edit-section][data-edit-key]").forEach(input=>{
+  const section=input.dataset.editSection!,key=input.dataset.editKey!,obj=objects[section];
+  let val:any=input.type==="checkbox"?input.checked:input.value;
+  if(key==="Index")val=Number(input.value);
+  if(["Lock","Skip","Hide","CA"].includes(key)){
+   const old=obj[key];val=typeof old==="string"?(val?"1":"0"):typeof old==="number"?(val?1:0):val;
+  }
+  if(["Audio","AudioPID","AudioPid"].includes(key)&&Array.isArray(obj[key])){
+   const first=obj[key].find((x:any)=>x&&typeof x==="object"&&"PID" in x);
+   if(first)first.PID=val;else obj[key].push({PID:val});
+  }else if(["Audio","AudioPID","AudioPid"].includes(key)&&obj[key]&&typeof obj[key]==="object"){
+   obj[key].PID=val;
+  }else obj[key]=val;
+ });
+ snapshot();
+ c.name=String(raw.Name??c.name);
+ c.number=Number(raw.Index??c.number);
+ raw.Index=c.number-1;
+ c.type=/radio/i.test(String(raw.TVType??c.type))?"Radio":"TV";
+ c.provider=String(raw.Provider??c.provider);
+ c.frequency=String(tp.Freq??c.frequency);
+ c.group=String(sat.Name??c.group);
+ c.extras.chlRaw=JSON.stringify(raw);
+ if(c.extras.tpRaw||Object.keys(tp).length)c.extras.tpRaw=JSON.stringify(tp);
+ if(c.extras.satRaw||Object.keys(sat).length)c.extras.satRaw=JSON.stringify(sat);
+ const ti=c.extras.tpIndex,si=c.extras.satIndex;
+ channels.forEach(o=>{if(o.id!==c.id&&ti!==undefined&&o.extras.tpIndex===ti)o.extras.tpRaw=JSON.stringify(tp);if(o.id!==c.id&&si!==undefined&&o.extras.satIndex===si)o.extras.satRaw=JSON.stringify(sat);});
+ d.close();render();
 }
 
 async function showUpdatePopup(info:any){
