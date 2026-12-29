@@ -87,9 +87,16 @@ function parseFile(text: string, name: string): Channel[] {
     // JSON.parse auf dem Gesamttext funktioniert deshalb nicht; Objekte einzeln lesen.
     const jsonDecoder = (source: string) => {
       const out: Record<string, any>[] = [];
-      let at = 0;
+      // Manche Receiver exportieren Trennzeilen als sichtbare \\n-/\\r-Zeichenfolgen statt als echte Zeilenumbrüche.
+      // Diese dürfen nur zwischen JSON-Objekten übersprungen werden, nicht innerhalb von Stringwerten.
+      let at = source.charCodeAt(0) === 0xFEFF ? 1 : 0;
       while (at < source.length) {
-        while (at < source.length && /\s/.test(source[at])) at++;
+        while (at < source.length) {
+          if (/\s/.test(source[at])) { at++; continue; }
+          if (source.startsWith("\\r\\n", at)) { at += 4; continue; }
+          if (source.startsWith("\\n", at) || source.startsWith("\\r", at)) { at += 2; continue; }
+          break;
+        }
         if (at >= source.length) break;
         let depth = 0, quoted = false, escaped = false, start = at;
         for (; at < source.length; at++) {
