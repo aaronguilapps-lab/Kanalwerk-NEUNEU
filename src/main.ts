@@ -212,6 +212,7 @@ function render() {
   app.querySelector<HTMLInputElement>("#fileinput")?.addEventListener("change",async e=>{const f=(e.target as HTMLInputElement).files?.[0];if(f)await load(f);});
   app.querySelector<HTMLTextAreaElement>("#paste")?.addEventListener("keydown",e=>{if(e.ctrlKey&&e.key==="Enter")action("paste");});
   app.querySelector("#editform")?.addEventListener("submit",e=>{e.preventDefault();saveEdit();});
+  saveBackup();
 }
 
 function edit(id:string) {
