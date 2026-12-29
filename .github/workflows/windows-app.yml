@@ -9,7 +9,7 @@ on:
       version:
         description: "Zu veröffentlichende App-Version (z. B. 1.1.1)"
         required: true
-        default: "1.1.1"
+        default: "1.1.4"
         type: string
 
 permissions:
