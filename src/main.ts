@@ -31,6 +31,24 @@ let chlRecords: Record<string, any>[] = [];
 const uid = () => crypto.randomUUID();
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
 const snapshot = () => { undoStack.push(channels.map(c => ({...c, extras:{...c.extras}}))); if (undoStack.length > 50) undoStack.shift(); };
+function uiAlert(message:string,title="Kanalwerk"):void{
+ const id="kw-message-dialog";document.getElementById(id)?.remove();const d=document.createElement("dialog");d.id=id;d.className="kw-dialog kw-message-dialog";
+ const h=document.createElement("h2");h.textContent=title;const body=document.createElement("div");body.className="kw-dialog-body";body.textContent=message;
+ const actions=document.createElement("div");actions.className="kw-dialog-actions";const close=document.createElement("button");close.type="button";close.className="kw-primary";close.textContent="Schließen";close.onclick=()=>d.close();
+ actions.append(close);d.append(h,body,actions);document.body.appendChild(d);d.addEventListener("close",()=>d.remove(),{once:true});d.showModal();
+}
+function uiPrompt(message:string,initial=""):Promise<string|null>{
+ const d=document.createElement("dialog");d.className="kw-dialog";const h=document.createElement("h2");h.textContent="Kanalwerk";const p=document.createElement("p");p.textContent=message;
+ const input=document.createElement("input");input.className="kw-dialog-input";input.value=initial;const actions=document.createElement("div");actions.className="kw-dialog-actions";
+ const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Abbrechen";const ok=document.createElement("button");ok.type="button";ok.className="kw-primary";ok.textContent="Übernehmen";actions.append(cancel,ok);d.append(h,p,input,actions);document.body.appendChild(d);
+ return new Promise(resolve=>{const finish=(v:string|null)=>{d.close();d.remove();resolve(v);};cancel.onclick=()=>finish(null);ok.onclick=()=>finish(input.value);d.addEventListener("cancel",e=>{e.preventDefault();finish(null);},{once:true});d.showModal();input.focus();input.select();});
+}
+function uiConfirm(message:string,title="Bitte bestätigen"):Promise<boolean>{
+ const d=document.createElement("dialog");d.className="kw-dialog kw-confirm-dialog";const h=document.createElement("h2");h.textContent=title;const p=document.createElement("p");p.textContent=message;
+ const actions=document.createElement("div");actions.className="kw-dialog-actions";const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Abbrechen";const ok=document.createElement("button");ok.type="button";ok.className="kw-danger";ok.textContent="Bestätigen";actions.append(cancel,ok);d.append(h,p,actions);document.body.appendChild(d);
+ return new Promise(resolve=>{const finish=(v:boolean)=>{d.close();d.remove();resolve(v);};cancel.onclick=()=>finish(false);ok.onclick=()=>finish(true);d.addEventListener("cancel",e=>{e.preventDefault();finish(false);},{once:true});d.showModal();});
+}
+
 function globalRecordObject(raw:string):Record<string,any>{try{return raw?JSON.parse(raw):{};}catch{return {};}}
 function globalFieldInput(section:string,key:string,value:any):string{
   const labels:Record<string,string>={TVType:"TV-Typ",Index:"Nummer",TPIndex:"Transponder-Index",SID:"Service-ID",Name:"Name",VideoPID:"Video-PID",AudioPID:"Audio PID",AudioPid:"Audio PID",Audio:"Audio PID",PcrPID:"PCR-PID",PmtPID:"PMT-PID",TTXPID:"Teletext-PID",Provider:"Anbieter",CA:"Verschlüsselt",Lock:"Gesperrt",Skip:"Überspringen",Hide:"Versteckt",VideoType:"Service-Typ",Freq:"Frequenz (MHz)",SR:"Symbolrate",Pol:"Polarität",FEC:"FEC",SatIndex:"Satelliten-Index",Angle:"Position",Band:"Frequenzband"};
@@ -42,14 +60,14 @@ function globalFieldInput(section:string,key:string,value:any):string{
 }
 const visible = () => channels.filter(c => (filter === "Alle" || c.type === filter || (filter==="Favoriten"&&favorites.has(c.id))) && [c.name,c.provider,c.group,c.frequency].join(" ").toLowerCase().includes(query.toLowerCase()));
 function saveBackup(){if(channels.length)try{localStorage.setItem("kw-backup",JSON.stringify({channels,chlRecords,fileName,favorites:[...favorites]}));localStorage.setItem("kw-backup-date",new Date().toISOString());}catch{}}
-function restoreBackup(){try{const x=JSON.parse(localStorage.getItem("kw-backup")||"null");if(x?.channels?.length&&confirm("Automatische Sicherung vom "+new Date(localStorage.getItem("kw-backup-date")||"").toLocaleString("de-DE")+" wiederherstellen?")){channels=x.channels;chlRecords=x.chlRecords||[];fileName=x.fileName||"Sicherung.chl";favorites=new Set(x.favorites||[]);render();}}catch{}}
+async function restoreBackup(){try{const x=JSON.parse(localStorage.getItem("kw-backup")||"null");if(x?.channels?.length&&await uiConfirm("Automatische Sicherung vom "+new Date(localStorage.getItem("kw-backup-date")||"").toLocaleString("de-DE")+" wiederherstellen?")){channels=x.channels;chlRecords=x.chlRecords||[];fileName=x.fileName||"Sicherung.chl";favorites=new Set(x.favorites||[]);render();}}catch{}}
 function rawOf(c:Channel){return globalRecordObject(c.extras.chlRaw||"{}");}
-function pidCheck(){const problems:string[]=[];channels.forEach(c=>{const r=rawOf(c),seen=new Set<number>();const add=(label:string,v:any)=>{if(v==null||v==="")return;const n=Number(v);if(!Number.isInteger(n)||n<0||n>8191)problems.push(c.name+": "+label+" ungültig ("+v+")");else if(n!==0&&seen.has(n))problems.push(c.name+": PID "+n+" doppelt");else if(n!==0)seen.add(n);};add("Video PID",r.VideoPID);add("PCR PID",r.PcrPID);const au=r.Audio??r.AudioPID??r.AudioPid;if(Array.isArray(au))au.forEach((v:any)=>add("Audio PID",v?.PID));else if(au&&typeof au==="object")add("Audio PID",au.PID);else add("Audio PID",au);});alert(problems.length?problems.slice(0,50).join("\n"):"PID-Prüfung: Keine Auffälligkeiten gefunden.");}
-function duplicateCheck(){const m=new Map<string,Channel[]>();channels.forEach(c=>{const r=rawOf(c),sid=String(r.SID||"").trim(),k=sid&&sid!=="0"?"SID "+sid:"Name "+c.name.toLowerCase().trim();m.set(k,[...(m.get(k)||[]),c]);});const d=[...m.entries()].filter(([,v])=>v.length>1);alert(d.length?d.map(([k,v])=>k+": "+v.map(c=>c.number+". "+c.name).join(", ")).join("\n"):"Keine doppelten Sender gefunden.");}
-function transponderView(){const m=new Map<string,Channel[]>();channels.forEach(c=>{const t=globalRecordObject(c.extras.tpRaw||"{}"),sat=globalRecordObject(c.extras.satRaw||"{}"),k=[sat.Name||c.group,t.Freq||c.frequency,t.Pol||"",t.SR||""].join(" · ");m.set(k,[...(m.get(k)||[]),c]);});alert([...m].map(([k,v])=>k+" ("+v.length+"): "+v.map(c=>c.name).join(", ")).join("\n\n")||"Keine Transponderdaten vorhanden.");}
-function multiEdit(){const list=channels.filter(c=>selected.has(c.id));if(!list.length){alert("Mehrere Sender mit Strg-Klick markieren.");return;}const p=prompt("Neuer Anbieter für "+list.length+" Sender (leer = unverändert):");if(p===null)return;const g=prompt("Neuer Satellit/Gruppe (leer = unverändert):");if(g===null)return;snapshot();list.forEach(c=>{const r=rawOf(c);if(p){r.Provider=p;c.provider=p;}if(g){c.group=g;const t=globalRecordObject(c.extras.satRaw||"{}");t.Name=g;c.extras.satRaw=JSON.stringify(t);}c.extras.chlRaw=JSON.stringify(r);});render();}
-function favoriteToggle(){if(!selected.size){alert("Zuerst Sender markieren.");return;}const remove=[...selected].every(id=>favorites.has(id));selected.forEach(id=>remove?favorites.delete(id):favorites.add(id));try{localStorage.setItem("kw-favorites",JSON.stringify([...favorites]));}catch{}render();}
-function columnsDialog(){const all=["Kurzname","Gesperrt","Überspringen","Versteckt","Verschlüsselt","Service Typ","Frequenz (MHz)","Polarität","Satellit","Netzwerk (ONID)","TS ID","Service ID","PCR PID","Video PID","Audio PID","Symbolrate","Netzwerk Name","Netzwerk Betreiber","Anbieter"];const ans=prompt("Sichtbare Spalten (Namen kommagetrennt):\n"+all.join(", "),all.filter(x=>!hiddenColumns.has(x)).join(", "));if(ans===null)return;const keep=new Set(ans.split(",").map(x=>x.trim()));hiddenColumns=new Set(all.filter(x=>!keep.has(x)));try{localStorage.setItem("kw-columns",JSON.stringify([...hiddenColumns]));}catch{}render();}
+function pidCheck(){const problems:string[]=[];channels.forEach(c=>{const r=rawOf(c),seen=new Set<number>();const add=(label:string,v:any)=>{if(v==null||v==="")return;const n=Number(v);if(!Number.isInteger(n)||n<0||n>8191)problems.push(c.name+": "+label+" ungültig ("+v+")");else if(n!==0&&seen.has(n))problems.push(c.name+": PID "+n+" doppelt");else if(n!==0)seen.add(n);};add("Video PID",r.VideoPID);add("PCR PID",r.PcrPID);const au=r.Audio??r.AudioPID??r.AudioPid;if(Array.isArray(au))au.forEach((v:any)=>add("Audio PID",v?.PID));else if(au&&typeof au==="object")add("Audio PID",au.PID);else add("Audio PID",au);});uiAlert(problems.length?problems.slice(0,50).join("\n"):"PID-Prüfung: Keine Auffälligkeiten gefunden.");}
+function duplicateCheck(){const m=new Map<string,Channel[]>();channels.forEach(c=>{const r=rawOf(c),sid=String(r.SID||"").trim(),k=sid&&sid!=="0"?"SID "+sid:"Name "+c.name.toLowerCase().trim();m.set(k,[...(m.get(k)||[]),c]);});const d=[...m.entries()].filter(([,v])=>v.length>1);uiAlert(d.length?d.map(([k,v])=>k+": "+v.map(c=>c.number+". "+c.name).join(", ")).join("\n"):"Keine doppelten Sender gefunden.");}
+function transponderView(){const m=new Map<string,Channel[]>();channels.forEach(c=>{const t=globalRecordObject(c.extras.tpRaw||"{}"),sat=globalRecordObject(c.extras.satRaw||"{}"),k=[sat.Name||c.group,t.Freq||c.frequency,t.Pol||"",t.SR||""].join(" · ");m.set(k,[...(m.get(k)||[]),c]);});uiAlert([...m].map(([k,v])=>k+" ("+v.length+"): "+v.map(c=>c.name).join(", ")).join("\n\n")||"Keine Transponderdaten vorhanden.");}
+async function multiEdit(){const list=channels.filter(c=>selected.has(c.id));if(!list.length){uiAlert("Mehrere Sender mit Strg-Klick markieren.");return;}const p=await uiPrompt("Neuer Anbieter für "+list.length+" Sender (leer = unverändert):");if(p===null)return;const g=await uiPrompt("Neuer Satellit/Gruppe (leer = unverändert):");if(g===null)return;snapshot();list.forEach(c=>{const r=rawOf(c);if(p){r.Provider=p;c.provider=p;}if(g){c.group=g;const t=globalRecordObject(c.extras.satRaw||"{}");t.Name=g;c.extras.satRaw=JSON.stringify(t);}c.extras.chlRaw=JSON.stringify(r);});render();}
+function favoriteToggle(){if(!selected.size){uiAlert("Zuerst Sender markieren.");return;}const remove=[...selected].every(id=>favorites.has(id));selected.forEach(id=>remove?favorites.delete(id):favorites.add(id));try{localStorage.setItem("kw-favorites",JSON.stringify([...favorites]));}catch{}render();}
+async function columnsDialog(){const all=["Kurzname","Gesperrt","Überspringen","Versteckt","Verschlüsselt","Service Typ","Frequenz (MHz)","Polarität","Satellit","Netzwerk (ONID)","TS ID","Service ID","PCR PID","Video PID","Audio PID","Symbolrate","Netzwerk Name","Netzwerk Betreiber","Anbieter"];const ans=await uiPrompt("Sichtbare Spalten (Namen kommagetrennt):\n"+all.join(", "),all.filter(x=>!hiddenColumns.has(x)).join(", "));if(ans===null)return;const keep=new Set(ans.split(",").map(x=>x.trim()));hiddenColumns=new Set(all.filter(x=>!keep.has(x)));try{localStorage.setItem("kw-columns",JSON.stringify([...hiddenColumns]));}catch{}render();}
 function darkToggle(){darkMode=!darkMode;document.body.classList.toggle("dark-mode",darkMode);try{localStorage.setItem("kw-dark",darkMode?"1":"0");}catch{}}
 
 function detect(text: string, name: string) {
@@ -234,7 +252,7 @@ function edit(id:string) {
 function saveEdit(){
   const d=app.querySelector<HTMLDialogElement>("#editdialog")!,c=channels.find(x=>x.id===d.dataset.id);if(!c)return;
   const raw=globalRecordObject(c.extras.chlRaw||"{}"),tp=globalRecordObject(c.extras.tpRaw||"{}"),sat=globalRecordObject(c.extras.satRaw||"{}"),objects:Record<string,Record<string,any>>={chl:raw,tp,sat};
-  try{d.querySelectorAll<HTMLInputElement>("[data-record][data-key]").forEach(input=>{const obj=objects[input.dataset.record!]!,key=input.dataset.key!,kind=input.dataset.kind!;if(kind==="checkbox")obj[key]=input.checked;else if(kind==="number")obj[key]=input.value===""?0:Number(input.value);else if(kind==="json")obj[key]=JSON.parse(input.value);else obj[key]=input.value;});}catch{alert("Ein Feld enthält kein gültiges JSON.");return;}
+  try{d.querySelectorAll<HTMLInputElement>("[data-record][data-key]").forEach(input=>{const obj=objects[input.dataset.record!]!,key=input.dataset.key!,kind=input.dataset.kind!;if(kind==="checkbox")obj[key]=input.checked;else if(kind==="number")obj[key]=input.value===""?0:Number(input.value);else if(kind==="json")obj[key]=JSON.parse(input.value);else obj[key]=input.value;});}catch{uiAlert("Ein Feld enthält kein gültiges JSON.");return;}
   snapshot();c.name=String(raw.Name??c.name);c.number=Number(raw.Index??c.number);raw.Index=c.number-1;c.type=/radio/i.test(String(raw.TVType??c.type))?"Radio":"TV";c.provider=String(raw.Provider??c.provider);c.frequency=String(tp.Freq??c.frequency);c.group=String(sat.Name??c.group);
   if(c.extras.chlRaw)c.extras.chlRaw=JSON.stringify(raw);if(c.extras.tpRaw)c.extras.tpRaw=JSON.stringify(tp);if(c.extras.satRaw)c.extras.satRaw=JSON.stringify(sat);
   const ti=c.extras.tpIndex,si=c.extras.satIndex;channels.forEach(o=>{if(ti!==undefined&&o.extras.tpIndex===ti)o.extras.tpRaw=JSON.stringify(tp);if(si!==undefined&&o.extras.satIndex===si)o.extras.satRaw=JSON.stringify(sat);});
@@ -271,17 +289,17 @@ async function showUpdatePopup(info:any){
 
 async function load(file:File){
   try{const text=await file.text();const parsed=parseFile(text,file.name);snapshot();channels=parsed;fileName=file.name;selected.clear();filter="Alle";query="";render();}
-  catch(e){alert(e instanceof Error?e.message:"Datei konnte nicht gelesen werden.");}
+  catch(e){uiAlert(e instanceof Error?e.message:"Datei konnte nicht gelesen werden.");}
 }
 declare global { interface Window { kanalwerkUpdates?: { check:()=>Promise<any>; download:()=>Promise<any>; install:()=>Promise<any>; onProgress:(callback:(percent:number)=>void)=>void; onAvailable:(callback:(info:any)=>void)=>void } } }
 
 async function updateApp(){
   const api=window.kanalwerkUpdates;
-  if(!api){alert("Die Update-Funktion ist nur in der installierten Windows-App verfügbar.");return;}
+  if(!api){uiAlert("Die Update-Funktion ist nur in der installierten Windows-App verfügbar.");return;}
   const result=await api.check();
-  if(result.status==="dev"){alert("Updates können nur in der installierten Windows-App geprüft werden.");return;}
-  if(result.status==="current"){alert("Kanalwerk ist bereits auf dem neuesten Stand (Version "+result.version+").");return;}
-  if(result.status==="error"){alert("Update-Prüfung fehlgeschlagen: "+result.message);return;}
+  if(result.status==="dev"){uiAlert("Updates können nur in der installierten Windows-App geprüft werden.");return;}
+  if(result.status==="current"){uiAlert("Kanalwerk ist bereits auf dem neuesten Stand (Version "+result.version+").");return;}
+  if(result.status==="error"){uiAlert("Update-Prüfung fehlgeschlagen: "+result.message);return;}
   if(result.status==="available")showUpdatePopup({version:result.version,releaseNotes:result.releaseNotes||""});
 
 }
@@ -321,21 +339,7 @@ function makeDialog(id:string,title:string,content:string){
 }
 
 function confirmTicketDelete(subject:string):Promise<boolean>{
-  const id="ticket-delete-confirm-dialog";
-  document.getElementById(id)?.remove();
-  const d=document.createElement("dialog");
-  d.id=id;
-  d.className="ticket-confirm-dialog";
-  d.innerHTML='<div class="ticket-confirm-icon">!</div><h2>Ticket wirklich löschen?</h2><p class="ticket-confirm-subject"></p><p>Das Ticket und der gesamte zugehörige Nachrichtenverlauf werden endgültig gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.</p><div class="ticket-confirm-actions"><button type="button" class="ticket-confirm-cancel">Abbrechen</button><button type="button" class="ticket-confirm-delete">Endgültig löschen</button></div>';
-  d.querySelector<HTMLElement>(".ticket-confirm-subject")!.textContent=subject;
-  document.body.appendChild(d);
-  return new Promise(resolve=>{
-    const finish=(answer:boolean)=>{d.close();d.remove();resolve(answer);};
-    d.querySelector(".ticket-confirm-cancel")?.addEventListener("click",()=>finish(false));
-    d.querySelector(".ticket-confirm-delete")?.addEventListener("click",()=>finish(true));
-    d.addEventListener("cancel",e=>{e.preventDefault();finish(false);},{once:true});
-    d.showModal();
-  });
+ return uiConfirm("Ticket „"+subject+"“ und der gesamte Nachrichtenverlauf werden endgültig gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.","Ticket wirklich löschen?");
 }
 
 async function sha256Hex(value:string){
@@ -369,7 +373,7 @@ async function loadUserTicketThread(host:HTMLElement,ticketId:string,token:strin
     host.querySelector<HTMLFormElement>("#user-ticket-reply")?.addEventListener("submit",async e=>{
       e.preventDefault();const form=e.currentTarget as HTMLFormElement,button=form.querySelector<HTMLButtonElement>("button")!;button.disabled=true;
       try{await supabaseFetch("/rest/v1/rpc/send_support_ticket_message",{method:"POST",body:JSON.stringify({p_ticket_id:ticketId,p_reply_token:token,p_message:String(new FormData(form).get("message")||"").trim()})});await loadUserTicketThread(host,ticketId,token);}
-      catch(err){alert("Antwort fehlgeschlagen. Prüfe Ticketnummer und Zugangscode.");button.disabled=false;console.error(err);}
+      catch(err){uiAlert("Antwort fehlgeschlagen. Prüfe Ticketnummer und Zugangscode.");button.disabled=false;console.error(err);}
     });
   }catch(err){host.textContent="Ticket nicht gefunden oder Zugangscode ungültig.";console.error(err);}
 }
@@ -416,13 +420,13 @@ async function adminTicketsDialog(){
           card?.remove();
           const heading=host.querySelector("h3");
           if(heading){const count=host.querySelectorAll("[data-admin-ticket]").length;heading.textContent="Support-Tickets ("+count+")";}
-        }catch(err){alert("Ticket konnte nicht gelöscht werden. Prüfe die DELETE-Berechtigung in Supabase.");button.disabled=false;console.error(err);}
+        }catch(err){uiAlert("Ticket konnte nicht gelöscht werden. Prüfe die DELETE-Berechtigung in Supabase.");button.disabled=false;console.error(err);}
       }));
-      host.querySelectorAll<HTMLSelectElement>("[data-ticket-status]").forEach(sel=>sel.addEventListener("change",async()=>{try{await supabaseFetch("/rest/v1/support_tickets?id=eq."+encodeURIComponent(sel.dataset.ticketStatus!),{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({status:sel.value})});}catch{alert("Status konnte nicht gespeichert werden.");}}));
+      host.querySelectorAll<HTMLSelectElement>("[data-ticket-status]").forEach(sel=>sel.addEventListener("change",async()=>{try{await supabaseFetch("/rest/v1/support_tickets?id=eq."+encodeURIComponent(sel.dataset.ticketStatus!),{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({status:sel.value})});}catch{uiAlert("Status konnte nicht gespeichert werden.");}}));
       host.querySelectorAll<HTMLFormElement>("[data-admin-reply]").forEach(reply=>reply.addEventListener("submit",async e=>{
         e.preventDefault();const ticketId=reply.dataset.adminReply!,button=reply.querySelector<HTMLButtonElement>("button")!;button.disabled=true;
         try{await supabaseFetch("/rest/v1/support_ticket_messages",{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify({ticket_id:ticketId,sender:"Support",message:String(new FormData(reply).get("message")||"").trim()})});const messages=await supabaseFetch("/rest/v1/support_ticket_messages?ticket_id=eq."+encodeURIComponent(ticketId)+"&select=id,sender,message,created_at&order=created_at.asc");const thread=host.querySelector<HTMLElement>('[data-thread-for="'+CSS.escape(ticketId)+'"]');if(thread)thread.innerHTML=messages.map((m:any)=>'<div class="ticket-message"><b>'+escapeHtml(m.sender)+'</b><small>'+new Date(m.created_at).toLocaleString("de-DE")+'</small><p>'+escapeHtml(m.message)+'</p></div>').join("");reply.reset();}
-        catch(err){alert("Antwort konnte nicht gespeichert werden. Prüfe die Nachrichten-Berechtigungen.");console.error(err);}
+        catch(err){uiAlert("Antwort konnte nicht gespeichert werden. Prüfe die Nachrichten-Berechtigungen.");console.error(err);}
         finally{button.disabled=false;}
       }));
       form.hidden=true;
@@ -432,21 +436,21 @@ async function adminTicketsDialog(){
 }
 
 function action(a:string){
-  if(a==="request-format"){const model=app.querySelector<HTMLInputElement>("#request-model")?.value.trim()||"Nicht angegeben";const ext=app.querySelector<HTMLInputElement>("#request-extension")?.value.trim()||"";if(!ext){alert("Bitte gib die gewünschte Dateiendung an.");return;}const normalized=ext.startsWith(".")?ext:"."+ext;const title="Unterstützung für "+selectedBrand+" "+normalized+" anfragen";const body="Receiver-Marke: "+selectedBrand+"\nReceiver-Modell: "+model+"\nGewünschte Dateiendung: "+normalized+"\n\nBitte prüft, ob dieses Format in Kanalwerk unterstützt werden kann.";const url="https://github.com/aaronguilapps-lab/Kanalwerk-NEUNEU/issues/new?title="+encodeURIComponent(title)+"&body="+encodeURIComponent(body);window.open(url,"_blank","noopener,noreferrer");return;}
+  if(a==="request-format"){const model=app.querySelector<HTMLInputElement>("#request-model")?.value.trim()||"Nicht angegeben";const ext=app.querySelector<HTMLInputElement>("#request-extension")?.value.trim()||"";if(!ext){uiAlert("Bitte gib die gewünschte Dateiendung an.");return;}const normalized=ext.startsWith(".")?ext:"."+ext;const title="Unterstützung für "+selectedBrand+" "+normalized+" anfragen";const body="Receiver-Marke: "+selectedBrand+"\nReceiver-Modell: "+model+"\nGewünschte Dateiendung: "+normalized+"\n\nBitte prüft, ob dieses Format in Kanalwerk unterstützt werden kann.";const url="https://github.com/aaronguilapps-lab/Kanalwerk-NEUNEU/issues/new?title="+encodeURIComponent(title)+"&body="+encodeURIComponent(body);window.open(url,"_blank","noopener,noreferrer");return;}
   if(a==="open"){app.querySelector<HTMLInputElement>("#fileinput")?.click();return;}
   if(a==="add"){snapshot();channels.push({id:uid(),number:channels.length+1,name:"Neuer Sender",type:"TV",provider:"",group:"",frequency:"",source:"",extras:{}});render();edit(channels[channels.length-1].id);return;}
   if(a==="delete"){if(!selected.size)return;snapshot();channels=channels.filter(c=>!selected.has(c.id));selected.clear();channels.forEach((c,i)=>c.number=i+1);render();return;}
   if(a==="undo"){const old=undoStack.pop();if(old){channels=old;selected.clear();render();}return;}
-  if(a==="paste"){alert("Bitte importiere eine .chl-Datei über „Datei auswählen“.");return;}
+  if(a==="paste"){uiAlert("Bitte importiere eine .chl-Datei über „Datei auswählen“.");return;}
   if(a==="export"){exportFile();return;}
   if(a==="updates"){void updateApp();return;}if(a==="favorite"){favoriteToggle();return;}if(a==="multi"){multiEdit();return;}if(a==="pid"){pidCheck();return;}if(a==="duplicates"){duplicateCheck();return;}if(a==="transponders"){transponderView();return;}if(a==="columns"){columnsDialog();return;}if(a==="dark"){darkToggle();return;}
   if(a==="sort"){app.querySelector<HTMLSelectElement>("#sort")?.focus();return;}
   if(a==="restore"){restoreBackup();return;}
-  if(a==="help-formats"){alert("Importierbar: CHL (.chl), M3U (.m3u/.m3u8), CSV/TSV (.csv/.tsv) sowie VDR-Kanallisten (.conf, Erkennung über den Dateiinhalt). Receiver-Backups wie .sdx, .db, .bin und .rs232 sind noch nicht importierbar.");return;}
+  if(a==="help-formats"){uiAlert("Importierbar: CHL (.chl), M3U (.m3u/.m3u8), CSV/TSV (.csv/.tsv) sowie VDR-Kanallisten (.conf, Erkennung über den Dateiinhalt). Receiver-Backups wie .sdx, .db, .bin und .rs232 sind noch nicht importierbar.");return;}
   if(a==="help-ticket"){supportTicketDialog();return;}
   if(a==="ticket-open"){openUserTicketDialog();return;}
   if(a==="admin-tickets"){adminTicketsDialog();return;}
-  if(a==="help")alert("Wähle im Hilfe-Menü ein Thema oder erstelle ein Support-Ticket."); 
+  if(a==="help")uiAlert("Wähle im Hilfe-Menü ein Thema oder erstelle ein Support-Ticket."); 
 }
 function exportFile(){
   const ext=fileName.split(".").pop()?.toLowerCase()||"csv";
