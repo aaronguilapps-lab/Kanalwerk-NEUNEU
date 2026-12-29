@@ -301,6 +301,17 @@ async function supabaseFetch(path:string,options:RequestInit={}){
   if(!response.ok)throw new Error(body||("Supabase-Fehler "+response.status));
   return body?JSON.parse(body):null;
 }
+async function supabasePublicFetch(path:string,options:RequestInit={}){
+  const headers=new Headers(options.headers||{});
+  headers.set("apikey",SUPABASE_KEY);
+  headers.set("Authorization","Bearer "+SUPABASE_KEY);
+  headers.set("Content-Type","application/json");
+  const response=await fetch(SUPABASE_URL+path,{...options,headers});
+  const body=await response.text();
+  if(!response.ok)throw new Error("HTTP "+response.status+": "+(body||"Supabase-Fehler"));
+  return body?JSON.parse(body):null;
+}
+
 function makeDialog(id:string,title:string,content:string){
   let d=document.getElementById(id) as HTMLDialogElement|null;
   if(!d){d=document.createElement("dialog");d.id=id;document.body.appendChild(d);}
@@ -342,10 +353,10 @@ function supportTicketDialog(){
     const data=new FormData(form),result=d!.querySelector<HTMLElement>("#ticket-result")!;
     try{
       const ticketId=crypto.randomUUID(),token=newReplyToken(),hash=await sha256Hex(token);
-      await supabaseFetch("/rest/v1/support_tickets",{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify({id:ticketId,name:String(data.get("name")).trim(),email:String(data.get("email")).trim(),category:String(data.get("category")),subject:String(data.get("subject")).trim(),message:String(data.get("message")).trim(),status:"Offen",reply_token_hash:hash})});
+      await supabasePublicFetch("/rest/v1/support_tickets",{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify({id:ticketId,name:String(data.get("name")).trim(),email:String(data.get("email")).trim(),category:String(data.get("category")),subject:String(data.get("subject")).trim(),message:String(data.get("message")).trim(),status:"Offen",reply_token_hash:hash})});
       form.innerHTML='<p><strong>Dein Ticket wurde übermittelt.</strong></p><p>Ticketnummer:</p><code>'+escapeHtml(ticketId)+'</code><p>Geheimer Zugangscode (nur jetzt sichtbar):</p><code class="ticket-secret">'+escapeHtml(token)+'</code><p><strong>Speichere beide Angaben sicher.</strong> Ohne den Zugangscode kannst du die Unterhaltung später nicht öffnen.</p><button type="button" class="primary" id="copy-ticket-access">Zugangsdaten kopieren</button>';
       form.querySelector("#copy-ticket-access")?.addEventListener("click",()=>void navigator.clipboard.writeText("Ticketnummer: "+ticketId+"\nZugangscode: "+token));
-    }catch(err){result.textContent="Senden fehlgeschlagen. Bitte später erneut versuchen.";button.disabled=false;console.error(err);}
+    }catch(err){const detail=err instanceof Error?err.message:String(err);result.textContent="Senden fehlgeschlagen: "+detail;button.disabled=false;console.error("Support-Ticket konnte nicht erstellt werden:",err);}
   });
   d.showModal();
 }
